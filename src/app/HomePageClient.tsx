@@ -369,7 +369,8 @@ export default function HomePageClient() {
         setFullTranslationFetched(true);
         const result = await getFullTranslation({ lines: newLines, sourceLanguage: language, targetLanguage: "English" });
         if ('error' in result) {
-            toast({ title: "Prefetch Translation Error", description: result.error, variant: "destructive" });
+            // Background prefetch: fail quietly; the user can still request the translation explicitly.
+            console.warn("Full translation prefetch failed:", result.error);
             setFullTranslationLines(null);
             setFullTranslationFetched(false);
         } else {
