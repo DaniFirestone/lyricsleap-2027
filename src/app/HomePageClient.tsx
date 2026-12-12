@@ -18,7 +18,7 @@ import { getCachedAnalysis, setCachedAnalysis, clearAnalysisCache } from '@/lib/
 import { readSession, writeSession } from '@/lib/session-storage';
 import { isPanelName, buildContentShareHash, readContentShareHash, buildDeckShareHash, readDeckShareHash, buildPrintHash, SHARE_URL_SOFT_CAP } from '@/lib/url-state';
 import { SAMPLE_SONGS_BY_SLUG, getSampleSongSlugByLyrics } from '@/lib/sample-song-slugs';
-import { splitLines, splitWords } from '@/lib/song-tokenize';
+import { normalizeText, splitLines, splitWords } from '@/lib/song-tokenize';
 import { analytics } from '@/lib/analytics';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal, BookOpen } from "lucide-react";
@@ -278,7 +278,7 @@ export default function HomePageClient() {
       prefetchTimerRef.current = null;
     }
 
-    const newLines = splitLines(text);
+    const newLines = splitLines(normalizeText(text));
     let finalTitle = title;
     let finalArtist = artist;
     if (!title) {

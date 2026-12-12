@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { segmentLine } from '@/lib/song-tokenize';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRef, useState, MouseEvent, useEffect, useMemo } from "react";
 import { Button } from "../ui/button";
@@ -124,8 +125,9 @@ export function InteractiveTextView({
   }, [selectedLineIndex, isLyricsExpanded]);
 
   const getWordSpans = (lineText: string, lineIdx: number) => {
-    return lineText.split(/([\p{L}'’]+)/gu).map((segment, wordIdx) => {
-      if (segment.match(/[\p{L}'’]+/gu)) {
+    return segmentLine(lineText).map(({ text: segment, wordIndex }, segIdx) => {
+      if (wordIndex !== null) {
+        const wordIdx = wordIndex;
         const segmentLower = segment.toLowerCase();
         const isSelectedWord = selectedWord?.lineIndex === lineIdx &&
                              selectedWord?.word.toLowerCase() === segmentLower &&
@@ -230,7 +232,7 @@ export function InteractiveTextView({
           </Popover>
         );
       }
-      return <span key={`space-${lineIdx}-${wordIdx}`}>{segment}</span>;
+      return <span key={`space-${lineIdx}-${segIdx}`}>{segment}</span>;
     });
   };
 
