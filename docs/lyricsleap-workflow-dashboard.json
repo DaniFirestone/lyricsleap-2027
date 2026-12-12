@@ -1,0 +1,157 @@
+{
+  "workflow_id": "lyricsleap_language_learning",
+  "app_name": "LyricsLeap",
+  "global_gradient": "from-gray-900 to-gray-800",
+  "stages": [
+    {
+      "stage_name": "Get Started",
+      "stage_color": "#FF9933",
+      "actions": [
+        {
+          "id": "wa_101",
+          "label": "Choose Your Language",
+          "description": "Set the language you want to learn",
+          "modality_icon": "Languages",
+          "intent_theme": "execution",
+          "action_type": "dialog",
+          "target": "ContentUploader",
+          "ai_powered": false,
+          "scope": "collection"
+        },
+        {
+          "id": "wa_102",
+          "label": "Load a Song or Text",
+          "description": "Pick a sample, upload, or paste your own lyrics",
+          "modality_icon": "Music",
+          "intent_theme": "execution",
+          "action_type": "dialog",
+          "target": "ContentUploader",
+          "ai_powered": false,
+          "scope": "collection"
+        },
+        {
+          "id": "wa_103",
+          "label": "Set Your Level",
+          "description": "Tailor all explanations to your proficiency",
+          "modality_icon": "GraduationCap",
+          "intent_theme": "execution",
+          "action_type": "anchor",
+          "target": "ProficiencySelector",
+          "ai_powered": false,
+          "scope": "collection"
+        }
+      ]
+    },
+    {
+      "stage_name": "Explore the Lyrics",
+      "stage_color": "#3CB371",
+      "actions": [
+        {
+          "id": "wa_201",
+          "label": "Tap a Line to Explore",
+          "description": "Unlock translation, culture, and word breakdown",
+          "modality_icon": "MousePointerClick",
+          "intent_theme": "automation",
+          "action_type": "anchor",
+          "target": "ExplanationPanel",
+          "ai_powered": true,
+          "scope": "item"
+        },
+        {
+          "id": "wa_202",
+          "label": "Show Full Translation",
+          "description": "Read the whole song in your language instantly",
+          "modality_icon": "BookOpen",
+          "intent_theme": "automation",
+          "action_type": "anchor",
+          "target": "InlineTranslation",
+          "ai_powered": true,
+          "scope": "collection"
+        },
+        {
+          "id": "wa_203",
+          "label": "Spot Grammar Patterns",
+          "description": "See grammar rules in action with learner tips",
+          "modality_icon": "BookText",
+          "intent_theme": "automation",
+          "action_type": "anchor",
+          "target": "GrammarInsights",
+          "ai_powered": true,
+          "scope": "item"
+        },
+        {
+          "id": "wa_204",
+          "label": "Get AI Flashcard Picks",
+          "description": "Let AI choose the best words to learn from this song",
+          "modality_icon": "Lightbulb",
+          "intent_theme": "automation",
+          "action_type": "dialog",
+          "target": "SuggestedFlashcardsModal",
+          "ai_powered": true,
+          "scope": "collection"
+        },
+        {
+          "id": "wa_205",
+          "label": "Find Words to Learn",
+          "description": "Sort vocabulary into known vs. unknown",
+          "modality_icon": "SearchCheck",
+          "intent_theme": "automation",
+          "action_type": "dialog",
+          "target": "VocabularyTriageModal",
+          "ai_powered": true,
+          "scope": "collection"
+        }
+      ]
+    },
+    {
+      "stage_name": "Print & Practice Offline",
+      "stage_color": "#6C63FF",
+      "actions": [
+        {
+          "id": "wa_301",
+          "label": "Review Your Deck",
+          "description": "Check your cards before printing",
+          "modality_icon": "Layers",
+          "intent_theme": "analysis",
+          "action_type": "anchor",
+          "target": "FlashcardDeck",
+          "ai_powered": false,
+          "scope": "collection"
+        },
+        {
+          "id": "wa_302",
+          "label": "Enrich Top Cards",
+          "description": "Add examples and etymology to priority terms",
+          "modality_icon": "Sparkles",
+          "intent_theme": "automation",
+          "action_type": "anchor",
+          "target": "FlashcardDeck",
+          "ai_powered": true,
+          "scope": "item"
+        },
+        {
+          "id": "wa_303",
+          "label": "Print Lyrics + Translations",
+          "description": "Get your bilingual study sheet for offline practice",
+          "modality_icon": "Printer",
+          "intent_theme": "execution",
+          "action_type": "navigation",
+          "target": "/print/song",
+          "ai_powered": false,
+          "scope": "collection"
+        },
+        {
+          "id": "wa_304",
+          "label": "Print Flashcard Deck",
+          "description": "Make paper cards to study with the music playing",
+          "modality_icon": "NotebookPen",
+          "intent_theme": "execution",
+          "action_type": "navigation",
+          "target": "/print/flashcards",
+          "ai_powered": false,
+          "scope": "collection"
+        }
+      ]
+    }
+  ]
+}

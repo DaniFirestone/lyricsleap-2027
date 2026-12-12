@@ -1,0 +1,165 @@
+"use client";
+
+import { Zap, RotateCw, Settings, Shield, Trash2, Share2 } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Button } from '../ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Switch } from '../ui/switch';
+import { Label } from '../ui/label';
+import { Separator } from '../ui/separator';
+import { usePreferences } from '@/contexts/PreferencesContext';
+import { useToast } from '@/hooks/use-toast';
+
+interface LyricsLeapHeaderProps {
+  onRestart?: () => void;
+  onShare?: () => void;
+}
+
+export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) {
+  const pathname = usePathname();
+  const { rememberSession, setRememberSession, forgetLocalData } = usePreferences();
+  const { toast } = useToast();
+  const showRestartButton = pathname === '/' && onRestart;
+  const showShareButton = pathname === '/' && onShare;
+
+  const handleForget = () => {
+    forgetLocalData();
+    toast({
+      title: 'Saved data cleared',
+      description: 'Your stored lyrics and flashcards were removed from this browser. Your current tab is still intact.',
+    });
+  };
+
+  return (
+    <header className="py-5 px-6 bg-card/80 backdrop-blur-md border-b border-border/30">
+      <div className="container mx-auto flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-all duration-200 group">
+          <div>
+            <Zap className="h-9 w-9 text-primary transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12" />
+          </div>
+          <h1 className="text-3xl font-bold text-foreground">
+            <span className="text-primary">Lyrics</span><span className="text-foreground/70">Leap</span>
+          </h1>
+        </Link>
+
+        <div className="flex items-center gap-3">
+            <nav className="hidden sm:flex items-center gap-6 md:gap-8 mr-2">
+              <Link
+                href="/"
+                className={`text-sm font-semibold transition-all duration-200 hover:text-primary relative group ${
+                  pathname === '/' ? 'text-primary' : 'text-muted-foreground'
+                }`}
+              >
+                Home
+                {pathname === '/' && (
+                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-secondary rounded-full" />
+                )}
+              </Link>
+              <Link
+                href="/about"
+                className={`text-sm font-semibold transition-all duration-200 hover:text-primary relative group ${
+                  pathname === '/about' ? 'text-primary' : 'text-muted-foreground'
+                }`}
+              >
+                About
+                {pathname === '/about' && (
+                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-secondary rounded-full" />
+                )}
+              </Link>
+            </nav>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 rounded-full text-foreground/50 hover:bg-primary/10 hover:text-primary transition-colors"
+                  aria-label="Privacy & settings"
+                  title="Privacy & settings"
+                >
+                  <Settings className="h-5 w-5" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80">
+                <div className="space-y-4">
+                  <div className="flex items-start gap-2">
+                    <Shield className="h-4 w-4 mt-0.5 text-primary shrink-0" />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold">Privacy & Storage</p>
+                        <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                          {rememberSession ? 'Saved locally' : 'Temporary session'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                        {rememberSession 
+                          ? 'Your work is saved on this device for your next visit. We never see or store your data.' 
+                          : 'Your work is temporary and will be cleared when you close this tab. Nothing is saved to our servers.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1">
+                      <Label htmlFor="remember-session" className="text-sm font-medium">
+                        Remember my work
+                      </Label>
+                      <p className="text-[11px] text-muted-foreground mt-1 leading-tight">
+                        Keep my lyrics and flashcards persistent even after I close the browser.
+                      </p>
+                    </div>
+                    <Switch
+                      id="remember-session"
+                      checked={rememberSession}
+                      onCheckedChange={setRememberSession}
+                    />
+                  </div>
+
+                  <Separator />
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleForget}
+                    className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 h-8"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Clear all saved data
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {showShareButton && (
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onShare}
+                    className="h-10 w-10 rounded-full text-foreground/50 hover:bg-primary/10 hover:text-primary transition-colors"
+                    aria-label="Copy a shareable link to this content"
+                    title="Copy a shareable link to this content"
+                >
+                    <Share2 className="h-5 w-5" />
+                </Button>
+            )}
+
+            {showRestartButton && (
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onRestart}
+                    className="h-10 w-10 rounded-full text-primary/60 hover:bg-primary/10 hover:text-primary transition-all active:rotate-90"
+                    aria-label="Start over with a new song"
+                    title="Start over with a new song"
+                >
+                    <RotateCw className="h-5 w-5" strokeWidth={3} />
+                </Button>
+            )}
+        </div>
+      </div>
+    </header>
+  );
+}

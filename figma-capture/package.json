@@ -1,0 +1,19 @@
+{
+  "name": "figma-capture",
+  "version": "1.0.0",
+  "description": "Playwright screenshot capture → Figma REST API push pipeline",
+  "scripts": {
+    "capture": "node capture.js",
+    "push": "node push-to-figma.js",
+    "pilot": "node capture.js config/lyricsleap.config.js && node push-to-figma.js output/lyricsleap/manifest.json"
+  },
+  "dependencies": {
+    "playwright": "^1.42.0",
+    "axios": "^1.6.8",
+    "form-data": "^4.0.0",
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "color": {
+    "background": {
+      "value": "hsl(215 65% 10%)",
+      "description": "Main background color"
+    },
+    "foreground": {
+      "value": "hsl(0 0% 95%)",
+      "description": "Main text color"
+    },
+    "card": {
+      "DEFAULT": {
+        "value": "hsl(215 55% 14%)"
+      },
+      "foreground": {
+        "value": "hsl(0 0% 95%)"
+      }
+    },
+    "popover": {
+      "DEFAULT": {
+        "value": "hsl(215 60% 12%)"
+      },
+      "foreground": {
+        "value": "hsl(0 0% 95%)"
+      }
+    },
+    "primary": {
+      "DEFAULT": {
+        "value": "hsl(180 65% 55%)",
+        "description": "Primary brand color (teal)"
+      },
+      "foreground": {
+        "value": "hsl(215 65% 10%)"
+      }
+    },
+    "secondary": {
+      "DEFAULT": {
+        "value": "hsl(220 62% 16%)",
+        "description": "Secondary brand color (navy)"
+      },
+      "foreground": {
+        "value": "hsl(0 0% 95%)"
+      }
+    },
+    "muted": {
+      "DEFAULT": {
+        "value": "hsl(215 45% 18%)"
+      },
+      "foreground": {
+        "value": "hsl(0 0% 82%)"
+      }
+    },
+    "accent": {
+      "DEFAULT": {
+        "value": "hsl(45 100% 60%)",
+        "description": "Accent color (yellow)"
+      },
+      "foreground": {
+        "value": "hsl(215 65% 10%)"
+      }
+    },
+    "destructive": {
+      "DEFAULT": {
+        "value": "hsl(0 70% 60%)"
+      },
+      "foreground": {
+        "value": "hsl(0 0% 95%)"
+      }
+    },
+    "border": {
+      "value": "hsl(215 40% 25%)"
+    },
+    "input": {
+      "value": "hsl(215 55% 16%)"
+    },
+    "ring": {
+      "value": "hsl(180 65% 55%)"
+    }
+  },
+  "radius": {
+    "DEFAULT": {
+      "value": "0.75rem",
+      "description": "Default border radius for components"
+    }
+  },
+  "fontFamily": {
+    "body": {
+      "value": "Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "headline": {
+      "value": "Space Grotesk, Inter, sans-serif"
+    }
+  }
+}

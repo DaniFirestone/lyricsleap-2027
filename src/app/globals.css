@@ -1,0 +1,334 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root, [data-theme='default'] {
+    /* Brand Colors with Material 3 Design */
+    --background: 215 65% 10%; /* #0D1526 */
+    --foreground: 0 0% 95%; /* High contrast white */
+
+    --card: 215 55% 14%; /* Elevated surface */
+    --card-foreground: 0 0% 95%;
+
+    --popover: 215 60% 12%;
+    --popover-foreground: 0 0% 95%;
+
+    --primary: 180 65% 55%; /* #3CDDDD - Brand teal */
+    --primary-foreground: 215 65% 10%;
+
+    --secondary: 220 62% 16%; /* #132039 - Brand navy */
+    --secondary-foreground: 0 0% 95%;
+
+    --muted: 215 45% 18%; /* Surface variant */
+    --muted-foreground: 0 0% 82%; /* WCAG AA+ contrast */
+
+    --accent: 45 100% 60%; /* #FFCC33 - Brand yellow */
+    --accent-foreground: 215 65% 10%;
+
+    --destructive: 0 70% 60%;
+    --destructive-foreground: 0 0% 95%;
+
+    --border: 215 40% 25%; /* Outline variant */
+    --input: 215 55% 16%;
+    --ring: 180 65% 55%;
+
+    --radius: 0.75rem;
+
+    /* Material 3 surface levels */
+    --surface-1: 215 55% 16%;
+    --surface-2: 215 50% 18%;
+    --surface-3: 215 45% 20%;
+    --surface-4: 215 40% 22%;
+    --surface-5: 215 35% 24%;
+
+    /* Sidebar specific colors */
+    --sidebar-background: 215 65% 12%;
+    --sidebar-foreground: 0 0% 95%;
+    --sidebar-primary: 180 65% 55%;
+    --sidebar-primary-foreground: 215 65% 10%;
+    --sidebar-accent: 45 100% 60%;
+    --sidebar-accent-foreground: 215 65% 10%;
+    --sidebar-border: 215 45% 22%;
+    --sidebar-ring: 180 65% 55%;
+
+    --chart-1: 180 65% 55%; /* Primary teal */
+    --chart-2: 45 100% 60%; /* Accent yellow */
+    --chart-3: 220 62% 30%; /* Secondary navy lighter */
+    --chart-4: 145 60% 55%; /* Green */
+    --chart-5: 280 60% 65%; /* Purple */
+  }
+
+  /* LUX Theme - Modern Refined Aesthetic */
+  [data-theme='lux'] {
+    --background: 220 15% 12%; /* Deep Charcoal */
+    --foreground: 220 10% 95%; /* Soft White */
+
+    --card: 220 12% 18%; /* Elevated Charcoal */
+    --card-foreground: 220 10% 95%;
+
+    --popover: 220 15% 15%;
+    --popover-foreground: 220 10% 95%;
+
+    --primary: 200 80% 55%; /* Sophisticated Sky Blue */
+    --primary-foreground: 220 15% 10%;
+
+    --secondary: 280 60% 60%; /* Elegant Lavender */
+    --secondary-foreground: 220 10% 95%;
+
+    --muted: 220 10% 25%;
+    --muted-foreground: 220 8% 65%;
+
+    --accent: 340 75% 58%; /* Refined Rose */
+    --accent-foreground: 220 10% 95%;
+
+    --destructive: 0 80% 58%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 12% 28%;
+    --input: 220 12% 20%;
+    --ring: 200 80% 55%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    /* Brand Colors - same as default */
+    --background: 215 65% 10%;
+    --foreground: 0 0% 95%;
+
+    --card: 215 55% 14%;
+    --card-foreground: 0 0% 95%;
+
+    --popover: 215 60% 12%;
+    --popover-foreground: 0 0% 95%;
+
+    --primary: 180 65% 55%;
+    --primary-foreground: 215 65% 10%;
+
+    --secondary: 220 62% 16%;
+    --secondary-foreground: 0 0% 95%;
+
+    --muted: 215 45% 18%;
+    --muted-foreground: 0 0% 82%;
+
+    --accent: 45 100% 60%;
+    --accent-foreground: 215 65% 10%;
+
+    --destructive: 0 70% 60%;
+    --destructive-foreground: 0 0% 95%;
+
+    --border: 215 40% 25%;
+    --input: 215 55% 16%;
+    --ring: 180 65% 55%;
+
+    /* Sidebar dark theme */
+    --sidebar-background: 215 65% 12%;
+    --sidebar-foreground: 0 0% 95%;
+    --sidebar-primary: 180 65% 55%;
+    --sidebar-primary-foreground: 215 65% 10%;
+    --sidebar-accent: 45 100% 60%;
+    --sidebar-accent-foreground: 215 65% 10%;
+    --sidebar-border: 215 45% 22%;
+    --sidebar-ring: 180 65% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    @apply font-body;
+    font-feature-settings: "kern" 1, "liga" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-headline;
+    letter-spacing: -0.025em;
+  }
+
+  /* Enhanced focus indicators for accessibility */
+  *:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 3px;
+  }
+}
+
+/* Modern glassmorphism utilities */
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-card {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  }
+
+  .glass-strong {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .glow-primary {
+    box-shadow: 0 0 20px rgba(51, 153, 255, 0.4), 0 0 40px rgba(51, 153, 255, 0.15);
+  }
+
+  .glow-accent {
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.4), 0 0 40px rgba(0, 255, 255, 0.15);
+  }
+
+  .glow-secondary {
+    box-shadow: 0 0 20px rgba(102, 178, 255, 0.4), 0 0 40px rgba(102, 178, 255, 0.15);
+  }
+}
+
+/* 3D Flip Styles for Flashcards */
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden; /* For Safari */
+}
+
+
+/* Print specific styles */
+@media print {
+  body {
+    background-color: white !important;
+    color: black !important;
+    font-family: sans-serif !important; /* Use a common print-friendly font */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print, .no-print * {
+    display: none !important;
+  }
+
+  .printable-area {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  
+  .print-song-page-container {
+    padding: 1cm 1cm !important;
+    font-family: 'Georgia', Times, 'Times New Roman', serif !important;
+  }
+
+  .print-song-page-container h1.song-title-print {
+    margin-bottom: 0.25rem !important;
+    text-align: center !important;
+    color: #000 !important;
+  }
+
+  .print-song-page-container p.song-artist-print {
+    margin-bottom: 1.5rem !important;
+    text-align: center !important;
+    color: #333 !important;
+  }
+
+  .print-song-grid-pair {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 1.5rem !important;
+    margin-bottom: 0.2rem !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-song-original-line, .print-song-translation-line {
+    line-height: 1.4 !important;
+    color: #000 !important;
+    white-space: pre-wrap !important;
+  }
+
+  .print-song-translation-line {
+    font-style: italic !important;
+    color: #444 !important;
+  }
+
+  .print-song-caveat {
+    font-size: 8pt !important;
+    text-align: center !important;
+    margin-top: 2rem !important;
+    color: #666 !important;
+    font-style: italic !important;
+  }
+
+
+  /* Styles for print-flashcards page (existing) */
+  .flashcard-print {
+    page-break-inside: avoid !important; 
+    border: 1px solid #cccccc !important;
+    box-shadow: none !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    padding: 0.5rem !important; 
+    margin-bottom: 0.5rem !important; 
+  }
+
+  .flashcard-print h3 {
+    color: #0B8A8A !important; 
+    font-size: 1.125rem !important; 
+  }
+  .flashcard-print p, .flashcard-print li {
+    color: #333333 !important; 
+    font-size: 0.875rem !important; 
+  }
+  .flashcard-print ul {
+    padding-left: 1.25rem !important; 
+  }
+  
+  .print\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .print\:gap-x-3 {
+     column-gap: 0.75rem !important; 
+  }
+  .print\:gap-y-2 {
+     row-gap: 0.5rem !important; 
+  }
+
+  header.bg-card, footer.border-t { 
+    display: none !important;
+  }
+  
+  [role="dialog"], [data-radix-dialog-overlay] {
+    display: none !important;
+  }
+}
+
+.break-inside-avoid-page {
+  break-inside: avoid-page;
+}
+
+@media (max-width: 400px) and (orientation: portrait) {
+  .hide-on-portrait-small {
+    display: none;
+  }
+}
