@@ -43,6 +43,11 @@ export const AnalyzedLineSchema = z.object({
     .array(
       WordDetailSchema.extend({
         termNumber: z.number().int().describe('1-based position of the term in that line\'s terms list.'),
+        // Required here (optional in the per-line flow): the eval showed models
+        // skip an optional rootWord for most verbs, even regular ones.
+        rootWord: z
+          .string()
+          .describe('Dictionary form. Verbs: the infinitive (enteré -> enterar, dime -> decir, vo\'a -> ir). Other words: the lemma, or the word itself if it already is one.'),
       }),
     )
     .describe('One entry per term, in the same order as the terms list.'),
@@ -70,7 +75,7 @@ function buildPrompt(input: AnalyzeSongChunkInput): string {
 ${meta}
 For EACH line return lineNumber, translation, words and culturalNotes.
 - translation: natural English, keep the tone and slang register. Do not repeat the original text.
-- words: one entry per numbered term (number the terms list, not the line), with termNumber, 'word' (the term exactly as listed), 'translation' (1-3 words, fits this line, no punctuation), 'partOfSpeech' (enum), 'rootWord' (lemma, if different), 'conjugation' + 'person' for finite verbs. Add 'alternateMeanings' only for words with other common meanings.
+- words: one entry per numbered term (number the terms list, not the line), with termNumber, 'word' (the term exactly as listed), 'translation' (1-3 words, fits this line, no punctuation), 'partOfSpeech' (enum), 'rootWord' (REQUIRED for every verb form: its infinitive, e.g. enteré -> enterar, dime -> decir; for other words the lemma if different), 'conjugation' + 'person' for finite verbs. Add 'alternateMeanings' only for words with other common meanings.
 - standardForm is REQUIRED for every slang or clipped spelling: dropped letters or an apostrophe (llegao -> llegado, venío -> venido, vo'a -> voy a, pa' -> para, mueve' -> mueves, tu' amiga' -> tus amigas). Analyze the standard form: a dropped final s (mueve', tira') is usually the tú present, not an imperative.
 - culturalNotes: only for slang, idioms, double meanings or cultural references; [] if none.
 

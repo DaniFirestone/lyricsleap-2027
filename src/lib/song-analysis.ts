@@ -10,6 +10,7 @@ import type { AIExplanation, WordDetails } from '@/types/lyricsleap';
 import type { AnalyzeSongChunkInput, AnalyzedLine } from '@/ai/flows/analyze-song-chunk-flow';
 import { splitWords, uniqueLines, wordKey } from '@/lib/song-tokenize';
 import { lookupFunctionWord } from '@/lib/spanish-function-words';
+import { guessStandardForm } from '@/lib/spanish-slang';
 
 export const CHUNK_SIZE = 8;
 /** Lines in the first chunk, so the top of the song shows up fast. */
@@ -39,9 +40,21 @@ export interface LineAnalysis {
   wordDetails: WordDetails[];
 }
 
-/** Word key that ignores accents and apostrophe style, for matching Claude's echo. */
+/** Word key with apostrophe style unified (accents kept), for matching Claude's echo. */
+function echoKey(word: string): string {
+  return wordKey(word.normalize('NFC').replace(/[’ʼ‘]/g, "'"));
+}
+
+/** Like echoKey but also ignores accents. */
 function looseKey(word: string): string {
-  return wordKey(word.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’ʼ‘]/g, "'"));
+  return echoKey(word.normalize('NFD').replace(/\p{M}/gu, ''));
+}
+
+/** Fill a missing Spanish slang spelling from the code-side rules. */
+function withStandardForm(details: WordDetails, language: string): WordDetails {
+  if (language !== 'Spanish' || details.standardForm) return details;
+  const guess = guessStandardForm(details.word, typeof details.partOfSpeech === 'string' ? details.partOfSpeech : undefined);
+  return guess && guess !== details.word.toLocaleLowerCase('es') ? { ...details, standardForm: guess } : details;
 }
 
 /** Built-in gloss for a word, or undefined if Claude must explain it. */
@@ -98,25 +111,40 @@ export function chunkRequest(
  * word, so popovers find every word. Returns null when Claude's answer is
  * missing or incomplete, so the caller can re-request that line.
  */
-export function buildLineAnalysis(line: PlannedLine, answer: AnalyzedLine | undefined, language: string): LineAnalysis | null {
+export function buildLineAnalysis(
+  line: PlannedLine,
+  answer: AnalyzedLine | undefined,
+  language: string,
+  options: { allowPartial?: boolean } = {},
+): LineAnalysis | null {
   if (!answer || !answer.translation?.trim()) return null;
 
   // Match each answer to its term by the word Claude echoed back; the term
   // number is only a fallback. Models sometimes count every word in the line
   // instead of the numbered terms, which would shift details onto the wrong
-  // words (seen live: venío got vo'a's details).
-  const termKeys = new Map(line.terms.map((t) => [looseKey(t), t]));
+  // words (seen live: venío got vo'a's details). Exact spelling (accents kept)
+  // is tried first, so qué/que, tú/tu or sí/si in one line never collide;
+  // the accent-blind match is used only when it points to a single term.
+  const exact = new Map(line.terms.map((t) => [echoKey(t), t]));
+  const loose = new Map<string, string[]>();
+  for (const t of line.terms) loose.set(looseKey(t), [...(loose.get(looseKey(t)) ?? []), t]);
+
   const byTerm = new Map<string, WordDetails>();
   for (const w of answer.words) {
     const { termNumber, ...details } = w;
-    const echoed = termKeys.get(looseKey(w.word ?? ''));
-    const term = echoed ?? line.terms[termNumber - 1];
+    const echo = w.word ?? '';
+    let term = exact.get(echoKey(echo));
+    if (!term) {
+      const candidates = (loose.get(looseKey(echo)) ?? []).filter((t) => !byTerm.has(wordKey(t)));
+      if (candidates.length === 1) term = candidates[0];
+    }
+    if (!term && !echo) term = line.terms[termNumber - 1];
     if (!term || byTerm.has(wordKey(term))) continue;
-    if (!echoed && w.word && termKeys.size > 0) continue; // echoed a word that isn't a term
-    byTerm.set(wordKey(term), { ...details, word: term });
+    byTerm.set(wordKey(term), withStandardForm({ ...details, word: term }, language));
   }
-  // Every requested term must be answered; otherwise retry the line.
-  if (line.terms.some((t) => !byTerm.has(wordKey(t)))) return null;
+  // Every requested term must be answered; otherwise retry the line. On the
+  // last attempt a line with a translation is kept, minus the missing words.
+  if (!options.allowPartial && line.terms.some((t) => !byTerm.has(wordKey(t)))) return null;
 
   const wordDetails: WordDetails[] = [];
   const added = new Set<string>();

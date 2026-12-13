@@ -115,11 +115,11 @@ async function runModel(model: string) {
         const byNum = new Map(answers.map((a) => [a.lineNumber, a]));
         chunk.lines.forEach((pl: PlannedLine) => {
           linesTotal++;
-          const analysis = buildLineAnalysis(pl, byNum.get(pl.lineNumber), 'Spanish');
-          if (analysis) {
-            linesOk++;
-            detailsByLine.set(`${slug}|${pl.text}`, analysis.wordDetails);
-          }
+          // Complete = every word answered on the first try. Grading uses what
+          // the app would keep after its retry (partial lines are kept).
+          if (buildLineAnalysis(pl, byNum.get(pl.lineNumber), 'Spanish')) linesOk++;
+          const analysis = buildLineAnalysis(pl, byNum.get(pl.lineNumber), 'Spanish', { allowPartial: true });
+          if (analysis) detailsByLine.set(`${slug}|${pl.text}`, analysis.wordDetails);
         });
       }
     }));
