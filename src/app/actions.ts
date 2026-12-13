@@ -5,8 +5,6 @@ import { culturalContextExplanation, type CulturalContextExplanationInput, type 
 import { suggestFlashcards as suggestFlashcardsFlowFn, type SuggestFlashcardsInput, type SuggestFlashcardsOutput } from "@/ai/flows/suggest-flashcards-flow";
 import { translateText as translateTextFlowFn, type TranslateTextInput, type TranslateTextOutput } from "@/ai/flows/translate-text-flow";
 import { getLineWordDetails as getLineWordDetailsFlowFn, type LineWordDetailsInput, type LineWordDetailsOutput } from "@/ai/flows/get-line-word-details-flow";
-import { extractVocabulary as extractVocabularyFlowFn, type ExtractVocabularyInput, type ExtractVocabularyOutput } from "@/ai/flows/extract-vocabulary-flow";
-import { getFlashcardDetails as getFlashcardDetailsFlowFn, type FlashcardDetailsInput, type FlashcardDetailsOutput } from "@/ai/flows/get-flashcard-details-flow";
 import { getWordDeepDive as getWordDeepDiveFlowFn, type WordDeepDiveInput, type WordDeepDiveOutput } from "@/ai/flows/get-word-deep-dive-flow";
 import { detectAndTranslateMultilingual, type DetectAndTranslateMultilingualInput, type DetectAndTranslateMultilingualOutput } from "@/ai/flows/detect-and-translate-multilingual-flow";
 import { detectGrammarPatterns as detectGrammarPatternsFlowFn, type GrammarPatternsInput, type GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
@@ -24,8 +22,6 @@ const cachedCulturalContext = withCache('culturalContext', CACHE_TTL.culturalCon
 const cachedSuggestFlashcards = withCache('suggestFlashcards', CACHE_TTL.flashcardSuggestions, suggestFlashcardsFlowFn);
 const cachedTranslateText = withCache('translateText', CACHE_TTL.translation, translateTextFlowFn);
 const cachedLineWordDetails = withCache('lineWordDetails', CACHE_TTL.wordDetails, getLineWordDetailsFlowFn);
-const cachedExtractVocabulary = withCache('extractVocabulary', CACHE_TTL.vocabularyTriage, extractVocabularyFlowFn);
-const cachedFlashcardDetails = withCache('flashcardDetails', CACHE_TTL.flashcardDetails, getFlashcardDetailsFlowFn);
 const cachedWordDeepDive = withCache('wordDeepDive', CACHE_TTL.deepDive, getWordDeepDiveFlowFn);
 const cachedMultilingual = withCache('multilingual', CACHE_TTL.multilingual, detectAndTranslateMultilingual);
 const cachedGrammarPatterns = withCache('grammarPatterns', CACHE_TTL.grammarPatterns, detectGrammarPatternsFlowFn);
@@ -124,26 +120,6 @@ export async function getFullTranslation(input: TranslateTextInput): Promise<Tra
     console.error("Error fetching full translation:", error);
     return { error: aiErrorMessage(error) };
   }
-}
-
-export async function getVocabulary(input: ExtractVocabularyInput): Promise<ExtractVocabularyOutput | { error: string }> {
-  try {
-    const result = await cachedExtractVocabulary(input);
-    return result;
-  } catch (error) {
-    console.error("Error extracting vocabulary:", error);
-    return { error: aiErrorMessage(error) };
-  }
-}
-
-export async function getFlashcardDetails(input: FlashcardDetailsInput): Promise<FlashcardDetailsOutput | { error: string }> {
-    try {
-        const result = await cachedFlashcardDetails(input);
-        return result;
-    } catch (error) {
-        console.error("Error enriching flashcard:", error);
-        return { error: aiErrorMessage(error) };
-    }
 }
 
 export async function getWordDeepDive(input: WordDeepDiveInput): Promise<WordDeepDiveOutput | { error: string }> {

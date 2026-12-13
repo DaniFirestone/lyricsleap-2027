@@ -11,7 +11,7 @@ import { SuggestedFlashcardsModal } from '@/components/lyricsleap/SuggestedFlash
 import { EditDetailsModal } from '@/components/lyricsleap/EditDetailsModal';
 import { VocabularyTriageModal } from '@/components/lyricsleap/VocabularyTriageModal';
 import { WordDeepDivePanel } from '@/components/lyricsleap/WordDeepDivePanel';
-import { getCulturalContext, getSuggestedFlashcards, getFullTranslation, getLineWordDetails, getVocabulary, getMultilingualTranslation, getVocabularyTriage, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
+import { getCulturalContext, getSuggestedFlashcards, getFullTranslation, getLineWordDetails, getMultilingualTranslation, getVocabularyTriage, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
 import { planSongAnalysis, chunkRequest } from '@/lib/song-analysis';
 import { SongAnalysisRunner } from '@/lib/song-analysis-runner';
 import type { AIExplanation, ExplanationItem, Flashcard, WordDetails, ProficiencyLevel, WordDeepDive } from '@/types/lyricsleap';
@@ -138,7 +138,6 @@ export default function HomePageClient() {
   // Refs for rate limiting and debounce
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const prefetchTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const prefetchCacheRef = useRef<Set<number>>(new Set());
   /** Background analysis of the loaded song; line clicks read its results from the line cache. */
   const songAnalysisRef = useRef<SongAnalysisRunner | null>(null);
   useEffect(() => () => songAnalysisRef.current?.cancel(), []);
@@ -213,7 +212,6 @@ export default function HomePageClient() {
         sharedContent.title,
         sharedContent.artist,
         sharedContent.languages,
-        { prefetchTranslation: true },
       );
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } else if (sharedDeck) {
@@ -271,8 +269,7 @@ export default function HomePageClient() {
 
   const showLearnReviewSections = !!originalText;
 
-  const handleContentSubmit = async (text: string, language: string, title?: string, artist?: string, languages?: string, options?: { prefetchTranslation?: boolean }) => {
-    const { prefetchTranslation } = options || { prefetchTranslation: false };
+  const handleContentSubmit = async (text: string, language: string, title?: string, artist?: string, languages?: string) => {
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -303,7 +300,6 @@ export default function HomePageClient() {
     }
 
     clearAnalysisCache();
-    prefetchCacheRef.current.clear();
 
     // Analyze the whole song in the background, top first. Each analyzed line
     // lands in the line cache, so clicking it fills the panel instantly.
@@ -325,7 +321,6 @@ export default function HomePageClient() {
         onLine: (line, analysis) => {
           setCachedAnalysis(line.text, language, analysis.translation, analysis.explanation, analysis.wordDetails);
           recordFastFillDetails(analysis.wordDetails);
-          line.indexes.forEach(i => prefetchCacheRef.current.add(i));
         },
         onDone: ({ analyzed, failed }) => {
           analytics.featureUsed('song_analysis_done', {
@@ -372,29 +367,6 @@ export default function HomePageClient() {
     setActiveDeepDiveWord(null);
     setDeepDiveData(null);
 
-    if (prefetchTranslation && newLines.some(l => l.trim())) {
-      (async () => {
-        analytics.featureUsed('prefetch_translation', { song_title: finalTitle });
-        setIsLoadingFullTranslation(true);
-        setFullTranslationFetched(true);
-        const result = await getFullTranslation({ lines: newLines, sourceLanguage: language, targetLanguage: "English" });
-        if ('error' in result) {
-            // Background prefetch: fail quietly; the user can still request the translation explicitly.
-            console.warn("Full translation prefetch failed:", result.error);
-            setFullTranslationLines(null);
-            setFullTranslationFetched(false);
-        } else {
-            setFullTranslationLines(result.translatedLines);
-            analytics.aiCost('full_translation_prefetch', 0.01, {
-              line_count: newLines.length,
-            });
-        }
-
-        setIsLoadingFullTranslation(false);
-
-      })();
-    }
-
     setIsLoadingProcessingText(false);
 
     if (text.trim()) {
@@ -429,50 +401,17 @@ export default function HomePageClient() {
     }
   }, [currentLanguage]);
 
-  const prefetchAdjacentLines = useCallback(async (currentIndex: number) => {
-    if (!lines.length) return;
-
-    const linesToPrefetch = [
-      currentIndex + 1,
-      currentIndex - 1,
-      currentIndex + 2,
-      currentIndex - 2,
-    ].filter(
-      idx => idx >= 0 && idx < lines.length && !prefetchCacheRef.current.has(idx)
-    );
-
-    for (const idx of linesToPrefetch) {
+  // Neighbors of a clicked line: make sure the song analysis covers them.
+  // No per-line calls; the analysis (or its server cache) fills them in.
+  const prefetchAdjacentLines = useCallback((currentIndex: number) => {
+    const analysis = songAnalysisRef.current;
+    if (!analysis || !lines.length) return;
+    for (const idx of [currentIndex + 1, currentIndex - 1, currentIndex + 2, currentIndex - 2]) {
       const lineText = lines[idx];
-      if (!lineText || !lineText.trim()) continue;
-
-      if (getCachedAnalysis(lineText, currentLanguage)) {
-        prefetchCacheRef.current.add(idx);
-        continue;
-      }
-      // Already queued in the song analysis; it covers this line.
-      if (songAnalysisRef.current?.isPending(idx)) continue;
-
-      prefetchCacheRef.current.add(idx);
-      const wordsInLine = splitWords(lineText);
-
-      try {
-        const [translationRes, contextRes, detailsRes] = await Promise.all([
-          getFullTranslation({ lines: [lineText], sourceLanguage: currentLanguage, targetLanguage: "English" }),
-          getCulturalContext({ text: lineText, language: currentLanguage, artist: contentArtist, proficiencyLevel }),
-          getLineWordDetails({ terms: wordsInLine, language: currentLanguage, context: lineText }),
-        ]);
-        const translation = 'error' in translationRes ? null : translationRes.translatedLines[0] || null;
-        const explanation = 'error' in contextRes ? null : contextRes;
-        const wordDetailsArr = 'error' in detailsRes ? null : detailsRes.details.filter((d): d is WordDetails => d !== null);
-
-        setCachedAnalysis(lineText, currentLanguage, translation, explanation, wordDetailsArr);
-        if (wordDetailsArr) recordFastFillDetails(wordDetailsArr);
-      } catch (err) {
-        console.debug(`[prefetch fail line ${idx}]`, err);
-        prefetchCacheRef.current.delete(idx);
-      }
+      if (!lineText?.trim() || getCachedAnalysis(lineText, currentLanguage)) continue;
+      if (!analysis.isPending(idx)) analysis.reanalyze(idx);
     }
-  }, [lines, currentLanguage, contentArtist, proficiencyLevel, recordFastFillDetails]);
+  }, [lines, currentLanguage]);
 
   const fetchInsightsForLine = useCallback(async (lineIndex: number) => {
     if (lineIndex === null || !lines[lineIndex] || !lines[lineIndex].trim()) {
@@ -522,6 +461,9 @@ export default function HomePageClient() {
     // The background song analysis covers this line: move it to the front and
     // wait briefly (skeletons show meanwhile) instead of firing 3 more calls.
     const analysis = songAnalysisRef.current;
+    // Failed or expired from the session cache: queue its chunk again (the
+    // server answers repeats from its shared cache).
+    if (analysis && !analysis.isPending(lineIndex)) analysis.reanalyze(lineIndex);
     if (analysis?.isPending(lineIndex)) {
       analysis.prioritize(lineIndex);
       const ready = await analysis.waitFor(lineIndex, 12_000);
@@ -638,35 +580,14 @@ export default function HomePageClient() {
       });
   }, [lines, currentLanguage, toast, fullTranslationLines, contentArtist, proficiencyLevel, tryCacheProgressiveResults, recordFastFillDetails]);
 
+  // Hovered lines jump the song analysis queue. No per-line calls.
   const handleLineHover = useCallback((index: number) => {
-    if (prefetchCacheRef.current.has(index)) return;
     const lineText = lines[index];
-    if (!lineText?.trim()) return;
-    if (getCachedAnalysis(lineText, currentLanguage)) {
-      prefetchCacheRef.current.add(index);
-      return;
-    }
-    // Hovered lines jump the song analysis queue instead of firing 3 calls.
-    if (songAnalysisRef.current?.isPending(index)) {
-      songAnalysisRef.current.prioritize(index);
-      return;
-    }
-    prefetchCacheRef.current.add(index);
-    const wordsInLine = splitWords(lineText);
-    Promise.all([
-      getFullTranslation({ lines: [lineText], sourceLanguage: currentLanguage, targetLanguage: 'English' }),
-      getCulturalContext({ text: lineText, language: currentLanguage, artist: contentArtist, proficiencyLevel }),
-      getLineWordDetails({ terms: wordsInLine, language: currentLanguage, context: lineText }),
-    ]).then(([translationRes, contextRes, detailsRes]) => {
-      const translation = 'error' in translationRes ? null : translationRes.translatedLines[0] || null;
-      const explanation = 'error' in contextRes ? null : contextRes;
-      const wordDetails = 'error' in detailsRes ? null : detailsRes.details.filter((d): d is WordDetails => d !== null);
-      setCachedAnalysis(lineText, currentLanguage, translation, explanation, wordDetails);
-      if (wordDetails) recordFastFillDetails(wordDetails);
-    }).catch(() => {
-      prefetchCacheRef.current.delete(index);
-    });
-  }, [lines, currentLanguage, contentArtist, proficiencyLevel, recordFastFillDetails]);
+    const analysis = songAnalysisRef.current;
+    if (!analysis || !lineText?.trim() || getCachedAnalysis(lineText, currentLanguage)) return;
+    if (analysis.isPending(index)) analysis.prioritize(index);
+    else analysis.reanalyze(index);
+  }, [lines, currentLanguage]);
 
   const handleLineSelect = useCallback((index: number) => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
@@ -925,6 +846,21 @@ export default function HomePageClient() {
     toast({ title: "Flashcard Removed", variant: "default" });
   };
   
+  /**
+   * The whole song's translation, read from the song analysis (line cache).
+   * Only lines the analysis hasn't covered are sent to the translate flow.
+   */
+  const buildFullTranslation = async (): Promise<string[] | { error: string }> => {
+    const out: (string | null)[] = lines.map(l => (l.trim() ? getCachedAnalysis(l, currentLanguage)?.lineTranslation ?? null : ''));
+    const missing = out.flatMap((t, i) => (t === null ? [i] : []));
+    if (missing.length > 0) {
+      const result = await getFullTranslation({ lines: missing.map(i => lines[i]), sourceLanguage: currentLanguage, targetLanguage: 'English' });
+      if ('error' in result) return result;
+      missing.forEach((idx, k) => { out[idx] = result.translatedLines[k] ?? ''; });
+    }
+    return out as string[];
+  };
+
   const handlePrintSong = async () => {
     if (!originalText.trim()) {
       toast({ title: "No Text", description: "Please provide some text to print.", variant: "destructive" });
@@ -940,7 +876,7 @@ export default function HomePageClient() {
       toast({ title: "Translating...", description: "Fetching full translation before printing." });
       setIsLoadingFullTranslation(true);
       setShowTranslationSpinner(true);
-      const result = await getFullTranslation({ lines, sourceLanguage: currentLanguage, targetLanguage: "English" });
+      const result = await buildFullTranslation();
       setIsLoadingFullTranslation(false);
       setShowTranslationSpinner(false);
 
@@ -948,8 +884,8 @@ export default function HomePageClient() {
         toast({ title: "Translation Error", description: result.error, variant: "destructive" });
         return;
       }
-      finalTranslatedLines = result.translatedLines;
-      setFullTranslationLines(result.translatedLines);
+      finalTranslatedLines = result;
+      setFullTranslationLines(result);
     }
 
     const printData = {
@@ -978,14 +914,13 @@ export default function HomePageClient() {
       setIsLoadingFullTranslation(true);
       setShowTranslationSpinner(true);
       setFullTranslationFetched(true);
-      const result = await getFullTranslation({ lines, sourceLanguage: currentLanguage, targetLanguage: "English" });
+      const result = await buildFullTranslation();
       if ('error' in result) {
           toast({ title: "Translation Error", description: result.error, variant: "destructive" });
           setFullTranslationLines(null);
           setFullTranslationFetched(false);
       } else {
-          setFullTranslationLines(result.translatedLines);
-          analytics.aiCost('full_translation', 0.01, { line_count: lines.length });
+          setFullTranslationLines(result);
       }
       setIsLoadingFullTranslation(false);
       setShowTranslationSpinner(false);
@@ -1036,7 +971,7 @@ export default function HomePageClient() {
   };
 
   const handleLoadSampleSong = (song: { lyrics: string; language: string; title: string; artist: string; languages?: string }) => {
-    handleContentSubmit(song.lyrics, song.language, song.title, song.artist, song.languages, { prefetchTranslation: true });
+    handleContentSubmit(song.lyrics, song.language, song.title, song.artist, song.languages);
   };
 
   const handleSaveDetails = (newTitle: string, newArtist?: string) => {
