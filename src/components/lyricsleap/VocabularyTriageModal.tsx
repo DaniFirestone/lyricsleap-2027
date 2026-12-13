@@ -9,7 +9,7 @@ import { Loader2, SearchCheck, PlusCircle, Check, X, HelpCircle, ChevronsRight, 
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent } from "@/components/ui/card";
 import { getLineWordDetails } from '@/app/actions';
-import type { WordDetails } from '@/types/lyricsleap';
+import type { WordDetails, ExplanationItem } from '@/types/lyricsleap';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { ScrollArea } from '../ui/scroll-area';
@@ -30,6 +30,8 @@ interface VocabularyTriageModalProps {
   onClose: () => void;
   vocabulary: string[] | null;
   vocabularyDetails: WordDetails[] | null;
+  /** Slang/idiom notes from the song analysis, by lowercase term; shown instead of a translation. */
+  notes?: Map<string, ExplanationItem>;
   onCreateFlashcards: (unknownWords: string[]) => void;
   isLoading: boolean;
   language: string;
@@ -38,8 +40,16 @@ interface VocabularyTriageModalProps {
 
 type TriageStage = 'triage' | 'confirm' | 'finished' | 'details';
 
-const WordDetailSummary = ({ word, details }: { word: string; details: WordDetails }) => {
+const WordDetailSummary = ({ word, details, note }: { word: string; details: WordDetails; note?: ExplanationItem }) => {
   const { conjPhrase, showStandard, showRoot } = getWordDetailChain(details, word);
+  if (note) {
+    return (
+      <div className="space-y-3 text-center">
+        <h3 className="text-3xl font-bold text-primary mb-2">{word}</h3>
+        <p className="text-sm text-foreground/90 leading-relaxed">{note.explanation}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 text-center">
@@ -67,11 +77,11 @@ const TriageHelpDialog = () => (
             <AlertDialogHeader>
                 <AlertDialogTitle className="font-headline text-2xl flex items-center gap-2">
                     <SearchCheck className="h-6 w-6 text-primary"/>
-                    How Vocabulary Triage Works
+                    How Build my deck works
                 </AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="pt-2 text-left space-y-2">
-                    This tool helps you quickly build a flashcard deck of words you don't know.
+                    Sort the song's slang first, then its key words. Anything you don't know becomes a flashcard.
                     <ul className="list-disc list-inside space-y-1 pl-2">
                         <li><strong className="text-foreground">Know / Don't Know:</strong> Quickly sort words. &ldquo;Don't Know&rdquo; words will be used to create flashcards.</li>
                         <li><strong className="text-foreground">Reconfirm Later:</strong> If you're unsure, park the word here. We'll show you the definition at the end to be less disruptive.</li>
@@ -98,7 +108,12 @@ export function VocabularyTriageModal({
   isLoading: isLoadingVocabulary,
   language,
   originalText,
+  notes,
 }: VocabularyTriageModalProps) {
+  // Notes (slang from the song analysis) need no lookup: show the note itself.
+  const noteFor = (word: string) => notes?.get(word.toLowerCase());
+  const lookupDetails = (word: string): WordDetails | undefined =>
+    vocabularyDetails?.find(d => eqIgnoreCase(d.word, word)) ?? (noteFor(word) ? { word, translation: '' } : undefined);
   const { toast } = useToast();
 
   const [_knownWords, setKnownWords] = useState<Set<string>>(new Set());
@@ -176,7 +191,7 @@ export function VocabularyTriageModal({
     setCurrentDetails(null);
     setStage('details');
 
-    const prefetched = vocabularyDetails?.find(d => d.word === currentWord);
+    const prefetched = lookupDetails(currentWord);
     if (prefetched) {
         setCurrentDetails(prefetched);
         setIsLoadingDetails(false);
@@ -211,7 +226,7 @@ export function VocabularyTriageModal({
       setCurrentDetails(null);
   
       const wordToConfirm = reconfirmWords[index];
-      const prefetchedDetails = vocabularyDetails?.find(d => eqIgnoreCase(d.word, wordToConfirm));
+      const prefetchedDetails = lookupDetails(wordToConfirm);
   
       if (prefetchedDetails) {
           setCurrentDetails(prefetchedDetails);
@@ -290,6 +305,9 @@ export function VocabularyTriageModal({
         <div className="flex flex-col items-center justify-center h-full gap-4">
             <Card className="w-full max-w-sm h-56 flex items-center justify-center p-4 relative bg-secondary/30">
                 <CardContent className="p-2">
+                    {noteFor(currentWord) && (
+                      <p className="text-center text-xs font-semibold text-accent mb-2">Slang or idiom from this song</p>
+                    )}
                     <h2 className="text-5xl font-bold text-center text-primary">{currentWord}</h2>
                 </CardContent>
                 <TooltipProvider>
@@ -342,7 +360,7 @@ export function VocabularyTriageModal({
                         </div>
                     ) : currentDetails ? (
                       <ScrollArea className="h-full max-h-56 pr-3">
-                        <WordDetailSummary word={currentDetails.word} details={currentDetails} />
+                        <WordDetailSummary word={currentDetails.word} details={currentDetails} note={noteFor(currentDetails.word)} />
                       </ScrollArea>
                     ) : (
                         <p className="text-destructive text-center">Could not load details.</p>
@@ -376,7 +394,7 @@ export function VocabularyTriageModal({
                        </div>
                   ) : currentDetails ? (
                       <ScrollArea className="max-h-56 h-full pr-3">
-                        <WordDetailSummary word={currentWord} details={currentDetails} />
+                        <WordDetailSummary word={currentWord} details={currentDetails} note={noteFor(currentWord)} />
                       </ScrollArea>
                   ) : (
                       <p className="text-destructive text-center">Could not load details.</p>
@@ -484,7 +502,7 @@ export function VocabularyTriageModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-headline text-2xl">
             <SearchCheck className="h-6 w-6 text-primary" />
-            Vocabulary Triage
+            Build my deck
           </DialogTitle>
         </DialogHeader>
 
