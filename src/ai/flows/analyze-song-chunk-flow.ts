@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { callClaude, type CallClaudeOptions } from '@/ai/client';
-import { WORD_ANALYST_PERSONA, getProficiencyInstruction } from '@/ai/system-prompts';
+import { WORD_ANALYST_PERSONA } from '@/ai/system-prompts';
 import { WordDetailSchema } from '@/ai/flows/get-line-word-details-flow';
 
 /**
@@ -24,7 +24,6 @@ export const AnalyzeSongChunkInputSchema = z.object({
     )
     .describe('Unique lines to analyze, usually about 8.'),
   artist: z.string().optional(),
-  proficiencyLevel: z.string().optional(),
   /** Whole song, sent as context so each chunk understands the story. */
   songText: z.string().optional(),
 });
@@ -89,7 +88,7 @@ export async function analyzeSongChunk(
 ): Promise<AnalyzeSongChunkOutput> {
   const termCount = input.lines.reduce((n, l) => n + l.terms.length, 0);
   return callClaude(
-    WORD_ANALYST_PERSONA + getProficiencyInstruction(input.proficiencyLevel),
+    WORD_ANALYST_PERSONA,
     buildPrompt(input),
     AnalyzeSongChunkOutputSchema,
     {

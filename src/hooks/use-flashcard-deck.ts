@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { getLineWordDetails, getVocabularyTriage } from '@/app/actions';
-import type { ExplanationItem, Flashcard, ProficiencyLevel, WordDetails } from '@/types/lyricsleap';
+import type { ExplanationItem, Flashcard, WordDetails } from '@/types/lyricsleap';
 import { useToast } from '@/hooks/use-toast';
 import { getCachedAnalysis } from '@/lib/line-analysis-cache';
 import { buildPrintHash } from '@/lib/url-state';
@@ -16,7 +16,6 @@ interface DeckContext {
   currentLanguage: string;
   contentTitle: string;
   contentArtist?: string;
-  proficiencyLevel?: ProficiencyLevel;
   selectedLineIndex: number | null;
   selectedLineTranslation: string | null;
   lineWordDetails: WordDetails[] | null;
@@ -32,7 +31,6 @@ export function useFlashcardDeck({
   currentLanguage,
   contentTitle,
   contentArtist,
-  proficiencyLevel,
   selectedLineIndex,
   selectedLineTranslation,
   lineWordDetails,
@@ -170,7 +168,7 @@ export function useFlashcardDeck({
     setTriageVocabularyDetails(null);
     setShowTriageModal(true);
 
-    const triageResult = await getVocabularyTriage({ text: originalText, language: currentLanguage, count: 40, proficiencyLevel });
+    const triageResult = await getVocabularyTriage({ text: originalText, language: currentLanguage, count: 40 });
     const words = 'error' in triageResult ? [] : triageResult.items;
     if ('error' in triageResult && notes.length === 0) {
         toast({ title: "Vocabulary Error", description: triageResult.error, variant: "destructive" });

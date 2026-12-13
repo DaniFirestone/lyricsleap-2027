@@ -46,6 +46,8 @@ interface InteractiveTextViewProps {
   onRemoveFromFlashcards: (term: string) => void;
   /** Word-by-Word "other meanings" toggle; when on, the popover lists them too. */
   revealPolysemy?: boolean;
+  /** Detailed view: word popovers show the part of speech and load examples right away. */
+  detailed?: boolean;
   isMultilingual?: boolean;
   useMultilingualMode?: boolean;
   onToggleMultilingualMode?: (enable: boolean) => void;
@@ -85,6 +87,7 @@ export function InteractiveTextView({
   deckTerms,
   onRemoveFromFlashcards,
   revealPolysemy = false,
+  detailed = false,
   isMultilingual = false,
   useMultilingualMode = false,
   onToggleMultilingualMode,
@@ -225,6 +228,7 @@ export function InteractiveTextView({
                   onRemoveFromFlashcards={() => onRemoveFromFlashcards(segment)}
                   language={language}
                   context={lineText}
+                  detailed={detailed}
                   showAlternates={
                     revealPolysemy &&
                     language === 'Spanish' &&

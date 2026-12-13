@@ -1,24 +1,26 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import type { ProficiencyLevel } from '@/types/lyricsleap';
 import { clearPersistedSession } from '@/lib/session-storage';
 
 const PREFS_KEY = 'lyricsleap:preferences:v1';
 const PREFS_SCHEMA_VERSION = 1 as const;
 
+/** How much the reading view shows: Simple trims extras, Detailed shows everything. */
+export type ViewMode = 'simple' | 'detailed';
+
 interface PreferencesBlob {
   schemaVersion: typeof PREFS_SCHEMA_VERSION;
   preferredLanguage: string;
-  preferredProficiencyLevel?: ProficiencyLevel;
+  viewMode?: ViewMode;
   rememberSession: boolean;
 }
 
 interface PreferencesContextValue {
   preferredLanguage: string;
   setPreferredLanguage: (v: string) => void;
-  preferredProficiencyLevel?: ProficiencyLevel;
-  setPreferredProficiencyLevel: (v: ProficiencyLevel | undefined) => void;
+  viewMode: ViewMode;
+  setViewMode: (v: ViewMode) => void;
   rememberSession: boolean;
   setRememberSession: (v: boolean) => void;
   forgetLocalData: () => void;
@@ -27,7 +29,7 @@ interface PreferencesContextValue {
 
 const DEFAULTS = {
   preferredLanguage: 'Spanish',
-  preferredProficiencyLevel: undefined as ProficiencyLevel | undefined,
+  viewMode: 'simple' as ViewMode,
   rememberSession: false,
 };
 
@@ -35,7 +37,7 @@ const PreferencesContext = createContext<PreferencesContextValue | undefined>(un
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferredLanguage, setPreferredLanguageState] = useState<string>(DEFAULTS.preferredLanguage);
-  const [preferredProficiencyLevel, setPreferredProficiencyLevelState] = useState<ProficiencyLevel | undefined>(DEFAULTS.preferredProficiencyLevel);
+  const [viewMode, setViewModeState] = useState<ViewMode>(DEFAULTS.viewMode);
   const [rememberSession, setRememberSessionState] = useState<boolean>(DEFAULTS.rememberSession);
   const [isHydrated, setIsHydrated] = useState(false);
   const hydratedRef = useRef(false);
@@ -47,9 +49,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         const parsed = JSON.parse(raw) as Partial<PreferencesBlob>;
         if (parsed?.schemaVersion === PREFS_SCHEMA_VERSION) {
           if (typeof parsed.preferredLanguage === 'string') setPreferredLanguageState(parsed.preferredLanguage);
-          if (parsed.preferredProficiencyLevel === 'beginner' || parsed.preferredProficiencyLevel === 'intermediate' || parsed.preferredProficiencyLevel === 'advanced') {
-            setPreferredProficiencyLevelState(parsed.preferredProficiencyLevel);
-          }
+          if (parsed.viewMode === 'simple' || parsed.viewMode === 'detailed') setViewModeState(parsed.viewMode);
           if (typeof parsed.rememberSession === 'boolean') setRememberSessionState(parsed.rememberSession);
         }
       }
@@ -66,17 +66,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       const blob: PreferencesBlob = {
         schemaVersion: PREFS_SCHEMA_VERSION,
         preferredLanguage,
-        preferredProficiencyLevel,
+        viewMode,
         rememberSession,
       };
       localStorage.setItem(PREFS_KEY, JSON.stringify(blob));
     } catch (err) {
       console.debug('[preferences] write failed', err);
     }
-  }, [preferredLanguage, preferredProficiencyLevel, rememberSession]);
+  }, [preferredLanguage, viewMode, rememberSession]);
 
   const forgetLocalData = () => {
     clearPersistedSession();
+    setViewModeState(DEFAULTS.viewMode);
   };
 
   return (
@@ -84,8 +85,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       value={{
         preferredLanguage,
         setPreferredLanguage: setPreferredLanguageState,
-        preferredProficiencyLevel,
-        setPreferredProficiencyLevel: setPreferredProficiencyLevelState,
+        viewMode,
+        setViewMode: setViewModeState,
         rememberSession,
         setRememberSession: setRememberSessionState,
         forgetLocalData,

@@ -122,14 +122,6 @@ describe('GrammarPatternsInputSchema', () => {
       language: 'Spanish',
     }).success).toBe(true);
   });
-
-  it('accepts optional proficiencyLevel', () => {
-    expect(GrammarPatternsInputSchema.safeParse({
-      text: 'Ojalá que llueva',
-      language: 'Spanish',
-      proficiencyLevel: 'intermediate',
-    }).success).toBe(true);
-  });
 });
 
 describe('GrammarPatternsOutputSchema', () => {
@@ -194,7 +186,6 @@ describe('WordDeepDiveInputSchema', () => {
       context: 'Qué chévere eso',
       artist: 'Calle 13',
       genre: 'rap',
-      proficiencyLevel: 'advanced',
     }).success).toBe(true);
   });
 });
@@ -229,12 +220,11 @@ describe('VocabularyTriageInputSchema', () => {
     }).success).toBe(true);
   });
 
-  it('accepts optional count and proficiencyLevel', () => {
+  it('accepts optional count', () => {
     expect(VocabularyTriageInputSchema.safeParse({
       text: 'El amor es la fuerza más poderosa',
       language: 'Spanish',
       count: 20,
-      proficiencyLevel: 'intermediate',
     }).success).toBe(true);
   });
 });

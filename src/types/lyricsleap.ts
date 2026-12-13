@@ -3,7 +3,6 @@ import type { CulturalNoteSchema } from "@/ai/flows/analyze-song-chunk-flow";
 import type { LineWordDetailsOutput } from "@/ai/flows/get-line-word-details-flow";
 import type { WordDeepDiveOutput } from "@/ai/flows/get-word-deep-dive-flow";
 import type { GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
-export type ProficiencyLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export interface Flashcard {
   id: string;

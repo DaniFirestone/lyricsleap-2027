@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { AIExplanation, ExplanationItem, WordDetails, ProficiencyLevel } from "@/types/lyricsleap";
+import type { AIExplanation, ExplanationItem, WordDetails } from "@/types/lyricsleap";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -14,6 +14,7 @@ import { getGrammarPatterns, generateWordExamples } from "@/app/actions";
 import { cn, eqIgnoreCase } from "@/lib/utils";
 import { hasMultipleMeanings } from "@/lib/spanish-multi-meaning-words";
 import { getWordDetailChain, posLabel } from "@/lib/grammar-labels";
+import type { ViewMode } from "@/contexts/PreferencesContext";
 
 interface ExplanationPanelProps {
   selectedLineText: string | null;
@@ -33,8 +34,9 @@ interface ExplanationPanelProps {
   isLoadingLineWordDetails: boolean;
   language: string;
   originalText: string;
-  proficiencyLevel?: ProficiencyLevel;
-  onProficiencyChange?: (level: ProficiencyLevel | undefined) => void;
+  /** Simple hides the extras (other meanings, grammar notes header); Detailed shows them. */
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
 }
 
 type ParsedExample = { original: string; translation: string | null };
@@ -81,6 +83,7 @@ export const WordDetailPopoverContent = ({
   language,
   context,
   showAlternates = false,
+  detailed = true,
 }: {
   wt: WordDetails,
   onAddToFlashcards: (wt: WordDetails) => void,
@@ -89,13 +92,21 @@ export const WordDetailPopoverContent = ({
   language?: string,
   context?: string,
   showAlternates?: boolean,
+  /** Detailed shows the part of speech and loads examples right away; Simple waits for "Show examples". */
+  detailed?: boolean,
 }) => {
   const { conjPhrase, showStandard, showRoot } = getWordDetailChain(wt);
   const [examples, setExamples] = useState<ParsedExample[] | null>(null);
   const [isLoadingExamples, setIsLoadingExamples] = useState(false);
+  const [examplesRequested, setExamplesRequested] = useState(false);
+  const loadExamples = detailed || examplesRequested;
 
   useEffect(() => {
-    if (!language) return;
+    setExamplesRequested(false);
+  }, [wt.word, context]);
+
+  useEffect(() => {
+    if (!language || !loadExamples) return;
     let cancelled = false;
     setIsLoadingExamples(true);
     setExamples(null);
@@ -120,7 +131,7 @@ export const WordDetailPopoverContent = ({
         if (!cancelled) setIsLoadingExamples(false);
       });
     return () => { cancelled = true; };
-  }, [wt.word, language, context]);
+  }, [wt.word, language, context, loadExamples]);
 
   return (
   <div className="space-y-4">
@@ -137,7 +148,7 @@ export const WordDetailPopoverContent = ({
 
       <p className="text-sm text-foreground/80 font-medium">
         {wt.translation}
-        {wt.partOfSpeech && (
+        {detailed && wt.partOfSpeech && (
           <> · <span className="text-muted-foreground italic font-normal">{posLabel(wt.partOfSpeech)}</span></>
         )}
       </p>
@@ -172,7 +183,18 @@ export const WordDetailPopoverContent = ({
       </div>
     )}
 
-    {(isLoadingExamples || (examples && examples.length > 0)) && (
+    {!loadExamples && language && (
+      <Button
+        onClick={(e) => { e.stopPropagation(); setExamplesRequested(true); }}
+        size="sm"
+        variant="ghost"
+        className="justify-start h-10 px-2 -mb-2 w-full text-muted-foreground hover:text-foreground hover:bg-accent/10"
+      >
+        Show examples
+      </Button>
+    )}
+
+    {loadExamples && (isLoadingExamples || (examples && examples.length > 0)) && (
       <div className="space-y-2 pt-3 border-t border-border/40">
         <h6 className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Examples</h6>
         {isLoadingExamples ? (
@@ -229,6 +251,33 @@ export const WordDetailPopoverContent = ({
   );
 };
 
+const VIEW_MODES: { value: ViewMode; label: string; hint: string }[] = [
+  { value: 'simple', label: 'Simple', hint: 'Translation, notes and the key grammar' },
+  { value: 'detailed', label: 'Detailed', hint: 'Adds parts of speech, examples, other meanings and grammar notes' },
+];
+
+/** Simple | Detailed switch for how much the reading view shows. */
+export const ViewModeSwitch = ({ value, onChange }: { value: ViewMode; onChange: (mode: ViewMode) => void }) => (
+  <div role="radiogroup" aria-label="How much to show" className="inline-flex shrink-0 rounded-md border border-border/60 p-0.5">
+    {VIEW_MODES.map((m) => (
+      <button
+        key={m.value}
+        type="button"
+        role="radio"
+        aria-checked={value === m.value}
+        title={m.hint}
+        onClick={() => onChange(m.value)}
+        className={cn(
+          "h-10 px-3 rounded text-sm transition-colors",
+          value === m.value ? "bg-primary/15 text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+        )}
+      >
+        {m.label}
+      </button>
+    ))}
+  </div>
+);
+
 const ExplanationPanelSkeleton = ({ lineText }: { lineText: string }) => (
   <div className="flex flex-col h-full">
     <div className="space-y-2 pb-6 border-b border-border/40">
@@ -272,9 +321,10 @@ export function ExplanationPanel({
   isLoadingLineWordDetails,
   language,
   originalText,
-  proficiencyLevel,
-  onProficiencyChange,
+  viewMode,
+  onViewModeChange,
 }: ExplanationPanelProps) {
+  const detailed = viewMode === 'detailed';
   const [grammarPatterns, setGrammarPatterns] = useState<any[] | null>(null);
   const [isLoadingGrammar, setIsLoadingGrammar] = useState(false);
   const [grammarCache, setGrammarCache] = useState<Map<string, any[]>>(new Map());
@@ -303,7 +353,6 @@ export function ExplanationPanel({
         const result = await getGrammarPatterns({
           text: selectedLineText,
           language,
-          proficiencyLevel,
         });
 
         if ('error' in result) {
@@ -321,7 +370,7 @@ export function ExplanationPanel({
     };
 
     fetchGrammar();
-  }, [grammarExpanded, selectedLineText, language, proficiencyLevel, grammarCache, grammarFetchedForLine]);
+  }, [grammarExpanded, selectedLineText, language, grammarCache, grammarFetchedForLine]);
 
   // Chips open the word's popover in the lyrics, so each word's details live in one place.
   const selectWord = (word: string) => {
@@ -368,7 +417,7 @@ export function ExplanationPanel({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Word by Word</h4>
-                {language === 'Spanish' && (
+                {detailed && language === 'Spanish' && (
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onToggleRevealPolysemy(); }}
@@ -493,7 +542,9 @@ export function ExplanationPanel({
             onClick={() => setGrammarExpanded(!grammarExpanded)}
             className="w-full justify-between h-9 px-0 text-muted-foreground hover:text-foreground hover:bg-transparent font-bold"
           >
-            <span className="text-xs uppercase tracking-widest">Grammar notes</span>
+            {detailed
+              ? <span className="text-xs uppercase tracking-widest">Grammar notes</span>
+              : <span className="text-sm font-normal">Grammar notes for this line</span>}
             <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", grammarExpanded && "rotate-180")} />
           </Button>
           {grammarExpanded && (
@@ -530,8 +581,9 @@ export function ExplanationPanel({
 
   return (
     <Card className="shadow-sm border-muted flex flex-col h-full min-h-0 flex-grow">
-      <CardHeader className="pb-0 bg-muted/10">
+      <CardHeader className="pb-0 bg-muted/10 flex flex-row items-center justify-between gap-3 space-y-0">
         <CardTitle className="text-xl font-bold tracking-tight font-headline">Context & Insights</CardTitle>
+        <ViewModeSwitch value={viewMode} onChange={onViewModeChange} />
       </CardHeader>
       <CardContent className="pt-6 flex-grow min-h-0">
         {renderContent()}

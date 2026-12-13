@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { callClaude } from '@/ai/client';
-import { CULTURAL_LINGUIST_PERSONA, getProficiencyInstruction } from '@/ai/system-prompts';
+import { CULTURAL_LINGUIST_PERSONA } from '@/ai/system-prompts';
 
 const GrammarPatternSchema = z.object({
   patternName: z.string().describe('The name of the grammar pattern (e.g., "Subjunctive Mood")'),
@@ -12,7 +12,6 @@ const GrammarPatternSchema = z.object({
 export const GrammarPatternsInputSchema = z.object({
   text: z.string().describe('The line or text to analyze for grammar patterns'),
   language: z.string().describe('The language of the text (e.g., Spanish, French)'),
-  proficiencyLevel: z.string().optional().describe('Learner proficiency level: beginner, intermediate, or advanced.'),
 });
 export type GrammarPatternsInput = z.infer<typeof GrammarPatternsInputSchema>;
 
@@ -22,7 +21,7 @@ export const GrammarPatternsOutputSchema = z.object({
 export type GrammarPatternsOutput = z.infer<typeof GrammarPatternsOutputSchema>;
 
 export async function detectGrammarPatterns(input: GrammarPatternsInput): Promise<GrammarPatternsOutput> {
-  const system = CULTURAL_LINGUIST_PERSONA + getProficiencyInstruction(input.proficiencyLevel);
+  const system = CULTURAL_LINGUIST_PERSONA;
   return callClaude(
     system,
     `Analyze this ${input.language} text for interesting grammar patterns that would help a language learner understand the structure better.
