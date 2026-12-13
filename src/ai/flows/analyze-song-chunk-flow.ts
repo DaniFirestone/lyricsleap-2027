@@ -43,6 +43,11 @@ export const AnalyzedLineSchema = z.object({
     .array(
       WordDetailSchema.extend({
         termNumber: z.number().int().describe('1-based position of the term in that line\'s terms list.'),
+        // Required here (optional in the per-line flow): the eval showed models
+        // skip an optional rootWord for most verbs, even regular ones.
+        rootWord: z
+          .string()
+          .describe('Dictionary form. Verbs: the infinitive (enteré -> enterar, dime -> decir, vo\'a -> ir). Other words: the lemma, or the word itself if it already is one.'),
       }),
     )
     .describe('One entry per term, in the same order as the terms list.'),

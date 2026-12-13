@@ -18,7 +18,7 @@ function answerFor(line: { lineNumber: number; terms: string[] }, overrides: Par
   return {
     lineNumber: line.lineNumber,
     translation: `translation ${line.lineNumber}`,
-    words: line.terms.map((t, i) => ({ termNumber: i + 1, word: t, translation: `gloss-${t}` })),
+    words: line.terms.map((t, i) => ({ rootWord: 'r', termNumber: i + 1, word: t, translation: `gloss-${t}` })),
     culturalNotes: [],
     ...overrides,
   };
@@ -178,7 +178,7 @@ describe('buildLineAnalysis matching', () => {
     const answer: AnalyzedLine = {
       lineNumber: 1,
       translation: "If you haven't come, I'll wait for you",
-      words: line.terms.map((t, i) => ({ termNumber: i + 3, word: t, translation: `gloss-${t}` })),
+      words: line.terms.map((t, i) => ({ rootWord: 'r', termNumber: i + 3, word: t, translation: `gloss-${t}` })),
       culturalNotes: [],
     };
     const result = buildLineAnalysis(line, answer, 'Spanish')!;
@@ -192,6 +192,7 @@ describe('buildLineAnalysis matching', () => {
       lineNumber: 1,
       translation: 'x',
       words: line.terms.map((t, i) => ({
+        rootWord: 'r',
         termNumber: i + 1,
         word: t.replace('í', 'i').replace("'", '’'),
         translation: `gloss-${i}`,
@@ -215,7 +216,7 @@ describe('accented look-alike words in one line', () => {
   it('keeps qué and que apart when both are terms', () => {
     const answer: AnalyzedLine = {
       lineNumber: 1, translation: 'x', culturalNotes: [],
-      words: line.terms.map((t, i) => ({ termNumber: i + 1, word: t, translation: `gloss-${t}` })),
+      words: line.terms.map((t, i) => ({ rootWord: 'r', termNumber: i + 1, word: t, translation: `gloss-${t}` })),
     };
     const result = buildLineAnalysis(line, answer, 'Spanish');
     expect(result).not.toBeNull();
@@ -227,7 +228,7 @@ describe('accented look-alike words in one line', () => {
   it('keeps a partial line on the last attempt', () => {
     const answer: AnalyzedLine = {
       lineNumber: 1, translation: 'x', culturalNotes: [],
-      words: [{ termNumber: 1, word: line.terms[0], translation: 'g' }],
+      words: [{ rootWord: 'r', termNumber: 1, word: line.terms[0], translation: 'g' }],
     };
     expect(buildLineAnalysis(line, answer, 'Spanish')).toBeNull();
     expect(buildLineAnalysis(line, answer, 'Spanish', { allowPartial: true })?.wordDetails.length).toBeGreaterThan(0);
@@ -239,7 +240,7 @@ describe('slang spellings filled by code', () => {
     const line = planSongAnalysis(["Ahí, donde no has llegao, sabes que yo te llevaré"], 'Spanish')[0].lines[0];
     const answer: AnalyzedLine = {
       lineNumber: 1, translation: 'x', culturalNotes: [],
-      words: line.terms.map((t, i) => ({ termNumber: i + 1, word: t, translation: 'g', partOfSpeech: 'verb' })),
+      words: line.terms.map((t, i) => ({ rootWord: 'r', termNumber: i + 1, word: t, translation: 'g', partOfSpeech: 'verb' })),
     };
     const result = buildLineAnalysis(line, answer, 'Spanish')!;
     expect(result.wordDetails.find((d) => d.word === 'llegao')?.standardForm).toBe('llegado');
