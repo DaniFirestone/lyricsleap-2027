@@ -30,7 +30,10 @@ const cachedWordDeepDive = withCache('wordDeepDive', CACHE_TTL.deepDive, getWord
 const cachedMultilingual = withCache('multilingual', CACHE_TTL.multilingual, detectAndTranslateMultilingual);
 const cachedGrammarPatterns = withCache('grammarPatterns', CACHE_TTL.grammarPatterns, detectGrammarPatternsFlowFn);
 const cachedGenerateExamples = withCache('generateExamples', CACHE_TTL.examples, generateExamplesFlowFn);
-const cachedAnalyzeSongChunk = withCache('songAnalysis', CACHE_TTL.songAnalysis, analyzeSongChunkFlowFn);
+// Bump the version suffix whenever the analysis prompt or schema changes, so
+// answers cached under the old shape (7-day TTL, shared by all users) are not served.
+const SONG_ANALYSIS_CACHE_VERSION = 'v3';
+const cachedAnalyzeSongChunk = withCache(`songAnalysis-${SONG_ANALYSIS_CACHE_VERSION}`, CACHE_TTL.songAnalysis, analyzeSongChunkFlowFn);
 const cachedVocabularyTriage = withCache('vocabularyTriage', CACHE_TTL.vocabularyTriage, vocabularyTriageFlowFn);
 
 interface FeedbackData {
