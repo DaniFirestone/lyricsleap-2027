@@ -1872,3 +1872,13 @@ export const SAMPLE_SONG_PROVENZA = SAMPLE_SONG_TITI;
 
 
 
+
+/** Sample songs grouped by language, in the order the start screen shows them. */
+export const SAMPLE_SONGS_BY_LANGUAGE: Record<string, { title: string; artist: string; language: string; lyrics: string; languages?: string }[]> = {
+  Spanish: [
+    SAMPLE_SONG_NUEVAYOL, SAMPLE_SONG_TITI, SAMPLE_SONG_SAFAERA, SAMPLE_SONG_YO_PERREO, SAMPLE_SONG_DAKITI,
+    SAMPLE_SONG_CALLAITA, SAMPLE_SONG_MOSCOW, SAMPLE_SONG_MONACO, SAMPLE_SONG_DTMF, SAMPLE_SONG_BAILE,
+  ],
+  Icelandic: [SAMPLE_SONG_VISUR, SAMPLE_SONG_SYSTUR, SAMPLE_SONG_VAGLASKOGI],
+  Japanese: [SAMPLE_SONG_GUNJOU],
+};
