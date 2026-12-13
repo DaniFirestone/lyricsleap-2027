@@ -12,6 +12,7 @@ import { detectAndTranslateMultilingual, type DetectAndTranslateMultilingualInpu
 import { detectGrammarPatterns as detectGrammarPatternsFlowFn, type GrammarPatternsInput, type GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
 import { generateExamples as generateExamplesFlowFn, type GenerateExamplesInput, type GenerateExamplesOutput } from "@/ai/flows/generate-examples-flow";
 import { vocabularyTriage as vocabularyTriageFlowFn, type VocabularyTriageInput, type VocabularyTriageOutput } from "@/ai/flows/vocabulary-triage-flow";
+import { analyzeSongChunk as analyzeSongChunkFlowFn, type AnalyzeSongChunkInput, type AnalyzeSongChunkOutput } from "@/ai/flows/analyze-song-chunk-flow";
 import { aiErrorMessage } from "@/ai/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -29,6 +30,7 @@ const cachedWordDeepDive = withCache('wordDeepDive', CACHE_TTL.deepDive, getWord
 const cachedMultilingual = withCache('multilingual', CACHE_TTL.multilingual, detectAndTranslateMultilingual);
 const cachedGrammarPatterns = withCache('grammarPatterns', CACHE_TTL.grammarPatterns, detectGrammarPatternsFlowFn);
 const cachedGenerateExamples = withCache('generateExamples', CACHE_TTL.examples, generateExamplesFlowFn);
+const cachedAnalyzeSongChunk = withCache('songAnalysis', CACHE_TTL.songAnalysis, analyzeSongChunkFlowFn);
 const cachedVocabularyTriage = withCache('vocabularyTriage', CACHE_TTL.vocabularyTriage, vocabularyTriageFlowFn);
 
 interface FeedbackData {
@@ -187,6 +189,19 @@ export async function getVocabularyTriage(input: VocabularyTriageInput): Promise
         return result;
     } catch (error) {
         console.error("Error in vocabulary triage:", error);
+        return { error: aiErrorMessage(error) };
+    }
+}
+
+/**
+ * One chunk of the background song analysis. Cached in Firestore and shared
+ * by all users, so a popular song is analyzed once.
+ */
+export async function analyzeSongChunk(input: AnalyzeSongChunkInput): Promise<AnalyzeSongChunkOutput | { error: string }> {
+    try {
+        return await cachedAnalyzeSongChunk(input);
+    } catch (error) {
+        console.error("Error in song analysis:", error);
         return { error: aiErrorMessage(error) };
     }
 }
