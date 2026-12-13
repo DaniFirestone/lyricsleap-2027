@@ -16,7 +16,7 @@ const POS = z.enum([
 const CONJUGATION = z.enum(CONJUGATION_VALUES);
 const PERSON = z.enum(PERSON_VALUES);
 
-const WordDetailSchema = z.object({
+export const WordDetailSchema = z.object({
   word: z.string().describe('The word or phrase from the input terms array.'),
   translation: z.string().describe('The English translation of the word or phrase. Be extremely concise: 1-3 words MAX. No punctuation.'),
   standardForm: z.string().optional().describe('Standard spelling when the surface word is slang or colloquial. Omit if the word is already standard.'),
@@ -51,5 +51,6 @@ ${contextLine}
 Terms: ${input.terms.join(', ')}
 Language: ${input.language}`,
     LineWordDetailsOutputSchema,
+    { tier: 'fast' },
   );
 }

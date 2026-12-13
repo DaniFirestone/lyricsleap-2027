@@ -47,3 +47,7 @@ next-env.d.ts
 
 # nested tool deps
 figma-capture/node_modules/
+*.bundle
+
+# local eval output
+eval-results/

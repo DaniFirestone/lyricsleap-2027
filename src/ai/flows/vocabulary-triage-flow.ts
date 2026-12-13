@@ -48,6 +48,6 @@ Prioritize terms that are common, useful for conversation, or culturally signifi
 Text to Analyze:
 ${input.text}`,
     VocabularyTriageOutputSchema,
-    4096,
+    { tier: 'fast', maxTokens: 4096 },
   );
 }

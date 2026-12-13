@@ -35,5 +35,6 @@ Each example must be in the format: "${input.language} sentence (English transla
 
 Make the examples practical and useful for language learners. Show the word in natural, conversational contexts.`,
     GenerateExamplesOutputSchema,
+    { tier: 'fast' },
   );
 }

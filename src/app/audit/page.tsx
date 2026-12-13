@@ -49,6 +49,10 @@ interface AuditLog {
   output: any;
   timestamp: number;
   environment?: string;
+  durationMs?: number;
+  model?: string | null;
+  costUsd?: number;
+  error?: string;
 }
 
 const FLOW_REFERENCE = [
@@ -203,6 +207,7 @@ export default function AuditPage() {
                         <TableHead className="w-[180px]">Timestamp</TableHead>
                         <TableHead className="w-[150px]">Flow Type</TableHead>
                         <TableHead>Preview Content</TableHead>
+                        <TableHead className="w-[160px]">Time · Cost</TableHead>
                         <TableHead className="w-[100px]">Env</TableHead>
                         <TableHead className="text-right">Action</TableHead>
                       </TableRow>
@@ -227,6 +232,17 @@ export default function AuditPage() {
                                Array.isArray(log.input?.lines) ? log.input.lines[0] : 
                                log.input?.term || 'N/A'}
                             </div>
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {log.error ? (
+                              <span className="text-destructive" title={log.error}>failed</span>
+                            ) : log.durationMs !== undefined ? (
+                              <span title={log.model ?? undefined}>
+                                {(log.durationMs / 1000).toFixed(1)}s · ${(log.costUsd ?? 0).toFixed(4)}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[9px] uppercase tracking-tighter gap-1 px-1.5 border-border/40">

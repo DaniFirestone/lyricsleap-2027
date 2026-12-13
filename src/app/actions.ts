@@ -12,6 +12,8 @@ import { detectAndTranslateMultilingual, type DetectAndTranslateMultilingualInpu
 import { detectGrammarPatterns as detectGrammarPatternsFlowFn, type GrammarPatternsInput, type GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
 import { generateExamples as generateExamplesFlowFn, type GenerateExamplesInput, type GenerateExamplesOutput } from "@/ai/flows/generate-examples-flow";
 import { vocabularyTriage as vocabularyTriageFlowFn, type VocabularyTriageInput, type VocabularyTriageOutput } from "@/ai/flows/vocabulary-triage-flow";
+import { analyzeSongChunk as analyzeSongChunkFlowFn, type AnalyzeSongChunkInput, type AnalyzeSongChunkOutput } from "@/ai/flows/analyze-song-chunk-flow";
+import { aiErrorMessage } from "@/ai/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Resend } from 'resend';
@@ -28,6 +30,7 @@ const cachedWordDeepDive = withCache('wordDeepDive', CACHE_TTL.deepDive, getWord
 const cachedMultilingual = withCache('multilingual', CACHE_TTL.multilingual, detectAndTranslateMultilingual);
 const cachedGrammarPatterns = withCache('grammarPatterns', CACHE_TTL.grammarPatterns, detectGrammarPatternsFlowFn);
 const cachedGenerateExamples = withCache('generateExamples', CACHE_TTL.examples, generateExamplesFlowFn);
+const cachedAnalyzeSongChunk = withCache('songAnalysis', CACHE_TTL.songAnalysis, analyzeSongChunkFlowFn);
 const cachedVocabularyTriage = withCache('vocabularyTriage', CACHE_TTL.vocabularyTriage, vocabularyTriageFlowFn);
 
 interface FeedbackData {
@@ -86,8 +89,7 @@ export async function getCulturalContext(input: CulturalContextExplanationInput)
     return result;
   } catch (error) {
     console.error("Error fetching cultural context:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-    return { error: `Failed to fetch cultural explanations: ${errorMessage}.` };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -97,8 +99,7 @@ export async function getSuggestedFlashcards(input: SuggestFlashcardsInput): Pro
     return result;
   } catch (error) {
     console.error("Error fetching suggested flashcards:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-    return { error: `Failed to fetch flashcard suggestions: ${errorMessage}.` };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -108,8 +109,7 @@ export async function getLineWordDetails(input: LineWordDetailsInput): Promise<L
       return result;
     } catch (error) {
       console.error("Error fetching line word details:", error);
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      return { error: `Failed to fetch line word details: ${errorMessage}.` };
+      return { error: aiErrorMessage(error) };
     }
 }
 
@@ -119,8 +119,7 @@ export async function getFullTranslation(input: TranslateTextInput): Promise<Tra
     return result;
   } catch (error) {
     console.error("Error fetching full translation:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { error: `Failed to fetch full translation: ${errorMessage}.` };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -130,8 +129,7 @@ export async function getVocabulary(input: ExtractVocabularyInput): Promise<Extr
     return result;
   } catch (error) {
     console.error("Error extracting vocabulary:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-    return { error: `Failed to extract vocabulary: ${errorMessage}.` };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -141,8 +139,7 @@ export async function getFlashcardDetails(input: FlashcardDetailsInput): Promise
         return result;
     } catch (error) {
         console.error("Error enriching flashcard:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to enrich flashcard: ${errorMessage}.` };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -152,8 +149,7 @@ export async function getWordDeepDive(input: WordDeepDiveInput): Promise<WordDee
         return result;
     } catch (error) {
         console.error("Error fetching word deep dive:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to fetch deep dive for word: ${errorMessage}.` };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -163,8 +159,7 @@ export async function getMultilingualTranslation(input: DetectAndTranslateMultil
         return result;
     } catch (error) {
         console.error("Error detecting and translating multilingual content:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to detect languages and translate: ${errorMessage}.` };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -174,8 +169,7 @@ export async function getGrammarPatterns(input: GrammarPatternsInput): Promise<G
         return result;
     } catch (error) {
         console.error("Error detecting grammar patterns:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to detect grammar patterns: ${errorMessage}.` };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -185,8 +179,7 @@ export async function generateWordExamples(input: GenerateExamplesInput): Promis
         return result;
     } catch (error) {
         console.error("Error generating examples:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to generate examples: ${errorMessage}.` };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -196,7 +189,19 @@ export async function getVocabularyTriage(input: VocabularyTriageInput): Promise
         return result;
     } catch (error) {
         console.error("Error in vocabulary triage:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to extract vocabulary: ${errorMessage}.` };
+        return { error: aiErrorMessage(error) };
+    }
+}
+
+/**
+ * One chunk of the background song analysis. Cached in Firestore and shared
+ * by all users, so a popular song is analyzed once.
+ */
+export async function analyzeSongChunk(input: AnalyzeSongChunkInput): Promise<AnalyzeSongChunkOutput | { error: string }> {
+    try {
+        return await cachedAnalyzeSongChunk(input);
+    } catch (error) {
+        console.error("Error in song analysis:", error);
+        return { error: aiErrorMessage(error) };
     }
 }

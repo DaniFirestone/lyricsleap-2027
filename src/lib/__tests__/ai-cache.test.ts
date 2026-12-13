@@ -140,53 +140,25 @@ describe('withCache — inflight coalescing', () => {
   });
 });
 
-describe('withCache — retry behavior', () => {
-  it('retries on 429 and succeeds after transient rate-limit errors', async () => {
-    const flowFn = vi.fn()
-      .mockRejectedValueOnce(new Error('429 Too Many Requests'))
-      .mockRejectedValueOnce(new Error('429 Too Many Requests'))
-      .mockResolvedValueOnce('success');
+describe('withCache — errors', () => {
+  // Retries live in the Anthropic SDK client (src/ai/client.ts), so withCache
+  // passes every error straight through instead of retrying a second time.
+  it('rethrows errors without retrying', async () => {
+    const flowFn = vi.fn().mockRejectedValue(new Error('429 Too Many Requests'));
+    const cached = withCache('no-retry-429-test', 60_000, flowFn);
 
-    const cached = withCache('retry-429-test', 60_000, flowFn);
-
-    // Run the call — it will retry internally with setTimeout delays
-    const resultPromise = cached({ q: 'x' } as any);
-
-    // Advance through both retry delays (2^1 * 1000ms and 2^2 * 1000ms)
-    await vi.advanceTimersByTimeAsync(2_000);
-    await vi.advanceTimersByTimeAsync(4_000);
-
-    const result = await resultPromise;
-    expect(result).toBe('success');
-    expect(flowFn).toHaveBeenCalledTimes(3);
-  });
-
-  it('does NOT retry on non-rate-limit errors', async () => {
-    const flowFn = vi.fn().mockRejectedValue(new Error('Zod parse failure'));
-    const cached = withCache('no-retry-test', 60_000, flowFn);
-
-    await expect(cached({ q: 'x' } as any)).rejects.toThrow('Zod parse failure');
+    await expect(cached({ q: 'x' } as any)).rejects.toThrow('429 Too Many Requests');
     expect(flowFn).toHaveBeenCalledTimes(1);
   });
 
-  it('exhausts retries and rethrows after max 429 failures', async () => {
-    const err = new Error('429 Too Many Requests');
-    const flowFn = vi.fn().mockImplementation(() => Promise.reject(err));
-    const cached = withCache('max-retry-test', 60_000, flowFn);
+  it('does not cache a failed call', async () => {
+    const flowFn = vi.fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce('ok');
+    const cached = withCache('no-cache-on-error-test', 60_000, flowFn);
 
-    // Attach catch immediately so Node doesn't fire unhandledRejection
-    // while fake timers are advancing through the retry delays.
-    const resultPromise = cached({ q: 'x' } as any);
-    const caught = resultPromise.catch(e => e);
-
-    // Advance through all retry delays
-    await vi.advanceTimersByTimeAsync(2_000);
-    await vi.advanceTimersByTimeAsync(4_000);
-
-    const finalErr = await caught;
-    expect(finalErr).toBeInstanceOf(Error);
-    expect((finalErr as Error).message).toMatch('429 Too Many Requests');
-    // Initial attempt + 2 retries = 3 total
-    expect(flowFn).toHaveBeenCalledTimes(3);
+    await expect(cached({ q: 'x' } as any)).rejects.toThrow('boom');
+    await expect(cached({ q: 'x' } as any)).resolves.toBe('ok');
+    expect(flowFn).toHaveBeenCalledTimes(2);
   });
 });
