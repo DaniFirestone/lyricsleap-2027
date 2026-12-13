@@ -216,7 +216,11 @@ export default function HomePageClient() {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } else if (sharedDeck) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    } else if (!hasSongSlug) {
+    } else if (hasSongSlug) {
+      // Share links (/s/<slug> redirects to /?song=<slug>) open that sample song.
+      const song = SAMPLE_SONGS_BY_SLUG[urlParams.get('song')!];
+      if (song) handleContentSubmit(song.lyrics, song.language, song.title, song.artist, song.languages);
+    } else {
       const snap = readSession();
       if (snap) {
         setOriginalText(snap.originalText);
