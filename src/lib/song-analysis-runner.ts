@@ -38,6 +38,8 @@ export class SongAnalysisRunner {
   /** lineNumber -> resolvers waiting for that line. */
   private waiters = new Map<number, ((ok: boolean) => void)[]>();
   private lineByIndex = new Map<number, PlannedLine>();
+  /** lineNumber -> the chunk it was first planned in (same request = server cache hit). */
+  private chunkByLine = new Map<number, PlannedChunk>();
   private readonly concurrency: number;
   private readonly maxAttempts: number;
   private totalLines: number;
@@ -51,6 +53,7 @@ export class SongAnalysisRunner {
       for (const line of chunk.lines) {
         this.totalLines++;
         for (const i of line.indexes) this.lineByIndex.set(i, line);
+        this.chunkByLine.set(line.lineNumber, chunk);
       }
     }
   }
@@ -90,6 +93,26 @@ export class SongAnalysisRunner {
       this.queue.unshift(item);
     }
     this.pump();
+  }
+
+  /**
+   * Analyze this line's chunk again, at the front of the queue: for a line
+   * that failed, or whose session cache entry expired. The request is the same
+   * as the first time, so the server answers it from its shared cache.
+   * Returns false if there is nothing to do (unknown line, cancelled, or
+   * already queued or running).
+   */
+  reanalyze(lineIndex: number): boolean {
+    const line = this.lineByIndex.get(lineIndex);
+    if (!line || this.cancelled || this.isPending(lineIndex)) return false;
+    const chunk = this.chunkByLine.get(line.lineNumber)!;
+    for (const l of chunk.lines) {
+      this.analyzed.delete(l.lineNumber);
+      this.failed.delete(l.lineNumber);
+    }
+    this.queue.unshift({ chunk, attempt: 1 });
+    this.pump();
+    return true;
   }
 
   /**

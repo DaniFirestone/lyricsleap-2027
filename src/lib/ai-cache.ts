@@ -80,7 +80,6 @@ const inflight = new Map<string, Promise<unknown>>();
 export const CACHE_TTL = {
   translation: 7 * 24 * 60 * 60 * 1000,
   wordDetails: 7 * 24 * 60 * 60 * 1000,
-  flashcardDetails: 7 * 24 * 60 * 60 * 1000,
   examples: 7 * 24 * 60 * 60 * 1000,
   multilingual: 7 * 24 * 60 * 60 * 1000,
   deepDive: 5 * 24 * 60 * 60 * 1000,
