@@ -1,11 +1,9 @@
 "use client";
 
 import { WordDeepDive } from "@/types/lyricsleap";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { X, Info, HelpCircle, BookOpen } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Info, HelpCircle, BookOpen } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const WordDeepDiveSkeleton = () => (
@@ -36,19 +34,16 @@ export function WordDeepDivePanel({
   isLoading,
   onClose,
 }: WordDeepDivePanelProps) {
-  if (!word && !isLoading) return null;
-
+  // Slides over from the right only while a word is open, so the reading
+  // layout never reserves an empty column for it.
   return (
-    <Card className="shadow-sm border-muted h-full flex flex-col animate-in slide-in-from-right-4 duration-300">
-      <CardHeader className="pb-4 bg-muted/10 border-b border-border/40 flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-xl font-bold tracking-tight font-headline">Word Detail</CardTitle>
-        <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
-          <X className="h-4 w-4" />
-        </Button>
-      </CardHeader>
-      
-      <CardContent className="flex-grow flex flex-col min-h-0 pt-6">
-        <ScrollArea className="flex-grow pr-4">
+    <Sheet open={!!word || isLoading} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
+        <SheetHeader className="pb-4 border-b border-border/40 text-left">
+          <SheetTitle className="text-xl font-bold tracking-tight font-headline">Word detail</SheetTitle>
+          <SheetDescription className="sr-only">Meaning, nuances and examples for the selected word.</SheetDescription>
+        </SheetHeader>
+        <div className="pt-6">
           {isLoading ? (
             <WordDeepDiveSkeleton />
           ) : data ? (
@@ -124,8 +119,8 @@ export function WordDeepDivePanel({
               Select a word to see its deep analysis.
             </div>
           )}
-        </ScrollArea>
-      </CardContent>
-    </Card>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

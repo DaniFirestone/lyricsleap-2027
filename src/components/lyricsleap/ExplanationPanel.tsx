@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Lightbulb, Languages, PlusCircle, ChevronDown, ChevronUp, Sparkles, Check } from "lucide-react";
+import { Loader2, Lightbulb, Languages, PlusCircle, ChevronDown, Sparkles, Check } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppropriatenesBadge } from "./AppropriatenesBadge";
 import { getGrammarPatterns, generateWordExamples } from "@/app/actions";
@@ -280,21 +280,12 @@ export function ExplanationPanel({
   const [grammarCache, setGrammarCache] = useState<Map<string, any[]>>(new Map());
   const [grammarFetchedForLine, setGrammarFetchedForLine] = useState<string | null>(null);
   const [grammarExpanded, setGrammarExpanded] = useState(false);
-  const [wordDetailCollapsed, setWordDetailCollapsed] = useState(false);
-  const [culturalContextCollapsed, setCulturalContextCollapsed] = useState(false);
 
   useEffect(() => {
     setGrammarExpanded(false);
     setGrammarPatterns(null);
     setGrammarFetchedForLine(null);
   }, [selectedLineText]);
-
-  useEffect(() => {
-    const hasWordDetailsList = (lineWordDetails?.length ?? 0) > 0;
-    if (!isLoadingLineWordDetails && !hasWordDetailsList) {
-      setCulturalContextCollapsed(false);
-    }
-  }, [lineWordDetails, isLoadingLineWordDetails]);
 
   useEffect(() => {
     if (!grammarExpanded || !selectedLineText) return;
@@ -343,7 +334,7 @@ export function ExplanationPanel({
         <div className="flex flex-col items-center justify-center h-full p-6 text-center">
             <h3 className="text-lg font-bold text-foreground mb-2">Select a line to explore</h3>
             <p className="text-sm text-muted-foreground max-w-[240px]">
-                Unlock translations, cultural slang, and grammar secrets.
+                Click a line to see its translation and notes.
             </p>
         </div>
       );
@@ -376,39 +367,25 @@ export function ExplanationPanel({
           {shouldShowWordDetailSection && (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <button
-                  className="flex items-center justify-between flex-grow cursor-pointer text-left"
-                  onClick={() => setWordDetailCollapsed(!wordDetailCollapsed)}
-                >
-                  <h4 className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Word by Word</h4>
-                  {wordDetailCollapsed ? <ChevronDown className="h-4 w-4 text-muted-foreground"/> : <ChevronUp className="h-4 w-4 text-muted-foreground"/>}
-                </button>
+                <h4 className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Word by Word</h4>
                 {language === 'Spanish' && (
-                  <TooltipProvider delayDuration={250}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onToggleRevealPolysemy(); }}
-                          aria-pressed={revealPolysemy}
-                          aria-label="Highlight words with alternate meanings"
-                          className={cn(
-                            "inline-flex items-center justify-center h-10 w-10 rounded transition-colors",
-                            revealPolysemy ? "text-orange-400" : "text-muted-foreground/60 hover:text-muted-foreground"
-                          )}
-                        >
-                          <Sparkles className="h-3.5 w-3.5" />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top" className="max-w-[220px] text-xs leading-snug shadow-none">
-                        {revealPolysemy ? 'Hide' : 'Show'} words with alternate meanings
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onToggleRevealPolysemy(); }}
+                    aria-pressed={revealPolysemy}
+                    title="Highlight words that have other common meanings"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 h-9 px-2 rounded text-xs font-semibold transition-colors",
+                      revealPolysemy ? "text-orange-400" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Other meanings
+                  </button>
                 )}
               </div>
-              {!wordDetailCollapsed && (
-                <div className="animate-in fade-in duration-200">
+              {(
+                <div>
                   {isLoadingLineWordDetails ? (
                     <div className="flex flex-wrap gap-2 pt-2">
                       {Array.from({ length: 6 }).map((_, i) => (
@@ -461,15 +438,9 @@ export function ExplanationPanel({
 
           {(isLoadingExplanation || hasCulturalExplanations || (explanation && !hasCulturalExplanations)) && (
             <div className={cn("space-y-4", shouldShowWordDetailSection && "pt-4 mt-4 border-t border-border/40")}>
-              <button 
-                className="flex items-center justify-between cursor-pointer w-full text-left" 
-                onClick={() => setCulturalContextCollapsed(!culturalContextCollapsed)}
-              >
-                <h4 className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Cultural Context</h4>
-                {culturalContextCollapsed ? <ChevronDown className="h-4 w-4 text-muted-foreground"/> : <ChevronUp className="h-4 w-4 text-muted-foreground"/>}
-              </button>
-              {!culturalContextCollapsed && (
-                <div className="animate-in fade-in duration-200">
+              <h4 className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Cultural Context</h4>
+              {(
+                <div>
                   {isLoadingExplanation ? (
                     <div className="space-y-2">
                       <Skeleton className="h-4 w-full" />
@@ -507,9 +478,7 @@ export function ExplanationPanel({
                       ))}
                     </Accordion>
                   ) : (
-                    <div className="text-xs text-muted-foreground italic py-6 border border-dashed rounded-xl p-4 text-center">
-                      No special cultural notes for this line.
-                    </div>
+                    <p className="text-sm text-muted-foreground">No slang or cultural references in this line.</p>
                   )}
                 </div>
               )}
@@ -524,7 +493,7 @@ export function ExplanationPanel({
             onClick={() => setGrammarExpanded(!grammarExpanded)}
             className="w-full justify-between h-9 px-0 text-muted-foreground hover:text-foreground hover:bg-transparent font-bold"
           >
-            <span className="text-xs uppercase tracking-widest">Grammar Insights</span>
+            <span className="text-xs uppercase tracking-widest">Grammar notes</span>
             <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", grammarExpanded && "rotate-180")} />
           </Button>
           {grammarExpanded && (
@@ -550,7 +519,7 @@ export function ExplanationPanel({
                   ))}
                 </div>
               ) : (
-                <div className="text-xs text-muted-foreground italic py-3 px-1">Standard grammar structure identified.</div>
+                <p className="text-sm text-muted-foreground py-2">Nothing unusual about the grammar here.</p>
               )}
             </div>
           )}

@@ -5,9 +5,8 @@ import { segmentLine } from '@/lib/song-tokenize';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRef, useState, MouseEvent, useEffect, useMemo } from "react";
 import { Button } from "../ui/button";
-import { Music, Pencil, User, Loader2, Languages, ChevronDown, ChevronUp, Maximize, Minimize, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
-import { ScrollArea } from "../ui/scroll-area";
+import { Pencil, User, Loader2, Languages, Maximize, Minimize } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { PrintSongButton } from "./PrintSongButton";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { formatLanguageDisplay } from "@/lib/language-utils";
@@ -30,7 +29,8 @@ interface InteractiveTextViewProps {
   title: string;
   artist?: string;
   languages?: string;
-  onEditDetails: () => void;
+  /** Omit to hide the pencil (sample songs already have a title and artist). */
+  onEditDetails?: () => void;
   showInlineTranslations: boolean;
   onToggleInlineTranslations: (show: boolean) => void;
   translatedLines: string[] | null;
@@ -59,8 +59,6 @@ interface InteractiveTextViewProps {
   // Called when the user hovers a line for >200 ms — used to prefetch before click.
   onLineHover?: (index: number) => void;
 }
-
-const LINES_PER_PAGE = 18;
 
 export function InteractiveTextView({
   lines,
@@ -97,14 +95,11 @@ export function InteractiveTextView({
   onLineHover,
 }: InteractiveTextViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const prefetchedExamplesRef = useRef<Set<string>>(new Set());
   const hoverIntentTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lineHoverTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [isContentExpanded, setIsContentExpanded] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const [isSmallScreen, setIsSmallScreen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(0);
 
   const wordDetailsByWord = useMemo(() => {
     const map = new Map<string, WordDetails>();
@@ -122,7 +117,6 @@ export function InteractiveTextView({
     return () => window.removeEventListener('resize', checkScreenSize);
   }, []);
   
-  const totalPages = Math.max(1, Math.ceil(lines.length / LINES_PER_PAGE));
 
   useEffect(() => {
     if (selectedLineIndex !== null && !isLyricsExpanded) {
@@ -161,7 +155,7 @@ export function InteractiveTextView({
             <PopoverTrigger asChild>
               <span
                 className={cn(
-                  "cursor-pointer hover:bg-primary/[0.08] rounded px-1 py-0.5 transition-all duration-200 inline-block font-medium",
+                  "cursor-pointer hover:bg-primary/[0.08] rounded px-1 -mx-1 py-0.5 transition-colors duration-200 inline-block font-medium",
                   isSelectedWord && "bg-primary/10 ring-1 ring-primary/30 shadow-sm"
                 )}
                 onClick={(e) => {
@@ -280,13 +274,48 @@ export function InteractiveTextView({
     );
   }
 
-  const showExpansionButton = lines.length > 10;
-  const currentLinesForPage = isLyricsExpanded 
-    ? lines.slice(currentPage * LINES_PER_PAGE, (currentPage + 1) * LINES_PER_PAGE)
-    : lines;
-  
+  // One renderer for both layouts. Lyrics flow with the page (no inner scroll
+  // box or "show full lyrics" fold); Expand only spreads them into columns.
+  const renderLine = (line: string, index: number) => {
+    if (!line.trim() && !showInlineTranslations) return <div key={index} className="h-6" />;
+    const isSelected = index === selectedLineIndex;
+    return (
+      <div
+        key={index}
+        data-line-index={index}
+        onClick={() => onLineSelect(index)}
+        onMouseEnter={() => {
+          if (!onLineHover) return;
+          lineHoverTimerRef.current = setTimeout(() => onLineHover(index), 200);
+        }}
+        onMouseLeave={() => {
+          if (lineHoverTimerRef.current) clearTimeout(lineHoverTimerRef.current);
+        }}
+        className={cn(
+          "px-3 py-2 rounded-xl transition-colors duration-200 break-inside-avoid",
+          isSelected ? "bg-accent/5 ring-1 ring-accent/10" : "hover:bg-muted/30",
+        )}
+      >
+        <p className="whitespace-pre-wrap break-words text-base leading-relaxed font-medium tracking-tight">
+          {getWordSpans(line, index)}
+          {lineLanguages?.[index] && showInlineTranslations && (
+            <span className="ml-2 align-middle text-[10px] font-bold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded uppercase tracking-wider">
+              {formatLanguageDisplay(lineLanguages[index], false)}
+            </span>
+          )}
+        </p>
+        {showInlineTranslations && translatedLines?.[index] && (
+          <p className="text-sm text-primary/70 italic mt-1 whitespace-pre-wrap leading-relaxed">
+            <span className="mr-2 opacity-40">↳</span>
+            {translatedLines[index]}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <Card className="shadow-sm border-muted overflow-hidden flex flex-col h-full relative" ref={containerRef}>
+    <Card className="border-muted flex flex-col relative" ref={containerRef}>
       <CardHeader className="pb-4 bg-muted/5 border-b border-border/40">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
@@ -304,9 +333,11 @@ export function InteractiveTextView({
               )}
             </CardDescription>
           </div>
-          <Button variant="ghost" size="icon" onClick={onEditDetails} aria-label="Edit title and artist" className="h-9 w-9 hover:bg-primary/10">
-            <Pencil className="h-4 w-4" />
-          </Button>
+          {onEditDetails && (
+            <Button variant="ghost" size="icon" onClick={onEditDetails} aria-label="Edit title and artist" className="h-9 w-9 hover:bg-primary/10">
+              <Pencil className="h-4 w-4" />
+            </Button>
+          )}
         </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-border/40">
           <div className="flex items-center space-x-2 relative flex-wrap gap-y-2">
@@ -366,129 +397,12 @@ export function InteractiveTextView({
         </div>
       </CardHeader>
 
-      <CardContent className={cn(
-          "flex-grow flex flex-col min-h-0 relative",
-          !isContentExpanded && showExpansionButton && !isLyricsExpanded ? "h-[500px]" : "h-auto",
-          isLyricsExpanded && "p-0"
-        )}>
-        {isLyricsExpanded ? (
-          <div className="flex-grow flex flex-col overflow-hidden">
-             <div className="flex-grow p-8 overflow-y-auto" style={{ columns: '350px', columnGap: '3rem' }}>
-                {currentLinesForPage.map((line, index) => {
-                    const originalIndex = currentPage * LINES_PER_PAGE + index;
-                    if (!line.trim() && !showInlineTranslations) return <div key={originalIndex} className="h-8" />;
-                    return (
-                      <div
-                        key={originalIndex}
-                        data-line-index={originalIndex}
-                        onClick={() => onLineSelect(originalIndex)}
-                        onMouseEnter={() => {
-                          if (!onLineHover) return;
-                          lineHoverTimerRef.current = setTimeout(() => onLineHover(originalIndex), 200);
-                        }}
-                        onMouseLeave={() => {
-                          if (lineHoverTimerRef.current) clearTimeout(lineHoverTimerRef.current);
-                        }}
-                        className={cn(
-                          "p-3 rounded-xl transition-all duration-200 break-inside-avoid mb-2",
-                          originalIndex === selectedLineIndex ? "bg-accent/5 ring-1 ring-accent/10 shadow-sm" : "hover:bg-muted/30",
-                        )}
-                      >
-                        <p className="whitespace-pre-wrap break-words text-base flex items-center gap-2 flex-wrap font-medium tracking-tight">
-                          <span>{getWordSpans(line, originalIndex)}</span>
-                          {lineLanguages?.[originalIndex] && showInlineTranslations && (
-                            <span className="text-[10px] font-bold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                              {formatLanguageDisplay(lineLanguages[originalIndex], false)}
-                            </span>
-                          )}
-                        </p>
-                        {showInlineTranslations && translatedLines?.[originalIndex] && (
-                          <p className="text-sm text-primary/70 italic mt-2 whitespace-pre-wrap leading-relaxed">
-                            <span className="mr-2 opacity-40">↳</span>
-                            {translatedLines[originalIndex]}
-                          </p>
-                        )}
-                      </div>
-                    );
-                })}
-              </div>
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-4 p-4 border-t border-border/40 bg-muted/5">
-                <Button variant="ghost" size="icon" onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} className="h-9 w-9"><ArrowLeft className="h-5 w-5" /></Button>
-                <span className="text-sm font-bold tabular-nums">Page {currentPage + 1} / {totalPages}</span>
-                <Button variant="ghost" size="icon" onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} className="h-9 w-9"><ArrowRight className="h-5 w-5" /></Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <ScrollArea
-            ref={scrollAreaRef}
-            className="absolute inset-0 px-2"
-          >
-            <div className="py-6 pb-20 space-y-3">
-              {lines.map((line, index) => {
-                if (!line.trim() && !showInlineTranslations) {
-                  return <div key={index} className="h-8" />;
-                }
-                const isSelected = index === selectedLineIndex;
-                return (
-                  <div
-                    key={index}
-                    data-line-index={index}
-                    onClick={() => onLineSelect(index)}
-                    onMouseEnter={() => {
-                      if (!onLineHover) return;
-                      lineHoverTimerRef.current = setTimeout(() => onLineHover(index), 200);
-                    }}
-                    onMouseLeave={() => {
-                      if (lineHoverTimerRef.current) clearTimeout(lineHoverTimerRef.current);
-                    }}
-                    className={cn(
-                      "p-3 rounded-xl transition-all duration-300 break-inside-avoid",
-                      isSelected ? "bg-accent/5 ring-1 ring-accent/10 shadow-sm" : "hover:bg-muted/30",
-                    )}
-                  >
-                    <p className="whitespace-pre-wrap break-words text-base flex items-center gap-2 flex-wrap font-medium tracking-tight">
-                      <span>{getWordSpans(line, index)}</span>
-                      {lineLanguages?.[index] && showInlineTranslations && (
-                        <span className="text-[10px] font-bold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                          {formatLanguageDisplay(lineLanguages[index], false)}
-                        </span>
-                      )}
-                    </p>
-                    {showInlineTranslations && translatedLines?.[index] && (
-                      <p className="text-base text-primary/70 italic mt-2 whitespace-pre-wrap leading-relaxed">
-                        <span className="mr-2 opacity-40">↳</span>
-                        {translatedLines[index]}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </ScrollArea>
-        )}
-        {!isContentExpanded && showExpansionButton && !isLyricsExpanded && (
-            <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-card via-card/80 to-transparent pointer-events-none" />
-        )}
+      <CardContent
+        className={cn("py-4 px-2", isLyricsExpanded && "px-6")}
+        style={isLyricsExpanded ? { columns: '320px', columnGap: '2.5rem' } : undefined}
+      >
+        {lines.map(renderLine)}
       </CardContent>
-
-      {showExpansionButton && !isLyricsExpanded && (
-        <CardFooter className="flex items-center justify-center p-0 border-t border-border/20 bg-muted/5">
-          <Button
-            variant="link"
-            onClick={() => setIsContentExpanded(!isContentExpanded)}
-            className="w-full text-muted-foreground hover:text-primary text-xs h-10 font-bold uppercase tracking-widest"
-          >
-            {isContentExpanded ? (
-              <ChevronUp className="h-4 w-4 mr-2" />
-            ) : (
-              <ChevronDown className="h-4 w-4 mr-2" />
-            )}
-            {isContentExpanded ? "Show Less" : "Show Full Lyrics"}
-          </Button>
-        </CardFooter>
-      )}
     </Card>
   );
 }
