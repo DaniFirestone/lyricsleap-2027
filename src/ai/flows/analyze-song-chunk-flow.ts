@@ -30,7 +30,7 @@ export const AnalyzeSongChunkInputSchema = z.object({
 });
 export type AnalyzeSongChunkInput = z.infer<typeof AnalyzeSongChunkInputSchema>;
 
-const CulturalNoteSchema = z.object({
+export const CulturalNoteSchema = z.object({
   term: z.string().describe('The slang, idiom or reference, as written in the line.'),
   explanation: z.string().describe('What it means here and the cultural context. 1-3 sentences.'),
   usageExamples: z.array(z.string()).describe("0-2 short examples. Format: 'Original sentence (English translation)'"),

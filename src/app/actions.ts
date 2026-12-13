@@ -1,7 +1,6 @@
 
 "use server";
 
-import { culturalContextExplanation, type CulturalContextExplanationInput, type CulturalContextExplanationOutput } from "@/ai/flows/cultural-context-explanation";
 import { suggestFlashcards as suggestFlashcardsFlowFn, type SuggestFlashcardsInput, type SuggestFlashcardsOutput } from "@/ai/flows/suggest-flashcards-flow";
 import { translateText as translateTextFlowFn, type TranslateTextInput, type TranslateTextOutput } from "@/ai/flows/translate-text-flow";
 import { getLineWordDetails as getLineWordDetailsFlowFn, type LineWordDetailsInput, type LineWordDetailsOutput } from "@/ai/flows/get-line-word-details-flow";
@@ -18,7 +17,6 @@ import { Resend } from 'resend';
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
 
 // Cached flow wrappers
-const cachedCulturalContext = withCache('culturalContext', CACHE_TTL.culturalContext, culturalContextExplanation);
 const cachedSuggestFlashcards = withCache('suggestFlashcards', CACHE_TTL.flashcardSuggestions, suggestFlashcardsFlowFn);
 const cachedTranslateText = withCache('translateText', CACHE_TTL.translation, translateTextFlowFn);
 const cachedLineWordDetails = withCache('lineWordDetails', CACHE_TTL.wordDetails, getLineWordDetailsFlowFn);
@@ -81,16 +79,6 @@ export async function submitFeedback(data: FeedbackData): Promise<{ success: boo
     }
 }
 
-
-export async function getCulturalContext(input: CulturalContextExplanationInput): Promise<CulturalContextExplanationOutput | { error: string }> {
-  try {
-    const result = await cachedCulturalContext(input);
-    return result;
-  } catch (error) {
-    console.error("Error fetching cultural context:", error);
-    return { error: aiErrorMessage(error) };
-  }
-}
 
 export async function getSuggestedFlashcards(input: SuggestFlashcardsInput): Promise<SuggestFlashcardsOutput | { error: string }> {
   try {
