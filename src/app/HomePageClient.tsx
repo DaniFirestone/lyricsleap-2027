@@ -7,11 +7,10 @@ import { ContentUploader } from '@/components/lyricsleap/ContentUploader';
 import { InteractiveTextView } from '@/components/lyricsleap/InteractiveTextView';
 import { ExplanationPanel } from '@/components/lyricsleap/ExplanationPanel';
 import { FlashcardDeck } from '@/components/lyricsleap/FlashcardDeck';
-import { SuggestedFlashcardsModal } from '@/components/lyricsleap/SuggestedFlashcardsModal';
 import { EditDetailsModal } from '@/components/lyricsleap/EditDetailsModal';
 import { VocabularyTriageModal } from '@/components/lyricsleap/VocabularyTriageModal';
 import { WordDeepDivePanel } from '@/components/lyricsleap/WordDeepDivePanel';
-import { getSuggestedFlashcards, getFullTranslation, getLineWordDetails, getMultilingualTranslation, getVocabularyTriage, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
+import { getFullTranslation, getLineWordDetails, getMultilingualTranslation, getVocabularyTriage, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
 import { planSongAnalysis, chunkRequest, buildLineAnalysis, type LineAnalysis } from '@/lib/song-analysis';
 import { SongAnalysisRunner } from '@/lib/song-analysis-runner';
 import type { AIExplanation, ExplanationItem, Flashcard, WordDetails, ProficiencyLevel, WordDeepDive } from '@/types/lyricsleap';
@@ -22,6 +21,7 @@ import { isPanelName, buildContentShareHash, readContentShareHash, buildDeckShar
 import { SAMPLE_SONGS_BY_SLUG, getSampleSongSlugByLyrics } from '@/lib/sample-song-slugs';
 import { normalizeText, splitLines, splitWords } from '@/lib/song-tokenize';
 import { analytics } from '@/lib/analytics';
+import { makeFlashcard, findLineIndexForTerm } from '@/lib/flashcards';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 import { useTheme } from '@/contexts/ThemeContext';
@@ -91,9 +91,6 @@ export default function HomePageClient() {
   const [selectedLineTranslation, setSelectedLineTranslation] = useState<string | null>(null);
   const [isLoadingLineTranslation, setIsLoadingLineTranslation] = useState<boolean>(false);
 
-  const [showSuggestionsModal, setShowSuggestionsModal] = useState<boolean>(false);
-  const [suggestedFlashcards, setSuggestedFlashcards] = useState<ExplanationItem[] | null>(null);
-  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState<boolean>(false);
 
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const { toast } = useToast();
@@ -121,6 +118,8 @@ export default function HomePageClient() {
   const [isLoadingTriage, setIsLoadingTriage] = useState<boolean>(false);
   const [triageVocabulary, setTriageVocabulary] = useState<string[] | null>(null);
   const [triageVocabularyDetails, setTriageVocabularyDetails] = useState<WordDetails[] | null>(null);
+  /** Slang/idiom notes from the song analysis shown first in Build my deck, by lowercase term. */
+  const [triageNotes, setTriageNotes] = useState<Map<string, ExplanationItem>>(new Map());
   const [isCreatingFlashcards, setIsLoadingCreatingFlashcards] = useState<boolean>(false);
 
   // Proficiency level (subtle, backend-ready)
@@ -358,7 +357,6 @@ export default function HomePageClient() {
     setSelectedLineTranslation(null);
     setFlashcards([]);
     setAiError(null);
-    setSuggestedFlashcards(null);
     setFullTranslationLines(null);
     setTriageVocabulary(null);
     setShowInlineTranslations(false);
@@ -624,13 +622,11 @@ export default function HomePageClient() {
   }, [selectedLineIndex, lines, handleWordSelect, handleDeepDive]);
   
   const handleAddToFlashcards = (item: ExplanationItem) => {
-    const newFlashcard: Flashcard = {
-      id: crypto.randomUUID(),
+    const newFlashcard = makeFlashcard({
       term: item.term,
       explanation: item.explanation,
-      usageExamples: item.usageExamples || [],
-      isEnriched: false,
-    };
+      usageExamples: item.usageExamples,
+    });
     if (flashcards.find(fc => eqIgnoreCase(fc.term, item.term))) {
       toast({ title: "Already Added", description: `"${item.term}" is already in your flashcards.`});
       return;
@@ -651,82 +647,30 @@ export default function HomePageClient() {
     }
 
     const loaded = lineWordDetails?.find(d => eqIgnoreCase(d.word, term));
-    const initialExplanation = loaded ? `Root: ${loaded.rootWord || loaded.word}` : 'Fetching details...';
+    const line = selectedLineIndex !== null ? lines[selectedLineIndex] : undefined;
+    const cardFor = (details?: WordDetails) => makeFlashcard({
+      term,
+      translation: details?.translation,
+      rootWord: details?.rootWord,
+      line,
+      lineTranslation: selectedLineTranslation,
+    });
 
-    const newFlashcard: Flashcard = {
-        id: crypto.randomUUID(),
-        term: term,
-        translation: loaded?.translation,
-        explanation: initialExplanation,
-        isEnriched: false,
-    };
+    const newFlashcard = cardFor(loaded);
     setFlashcards(prev => [...prev, newFlashcard]);
 
     if (loaded) return;
 
-    const result = await getLineWordDetails({ terms: [term], language: currentLanguage });
-    if ('error' in result || !result.details?.[0]) {
-        setFlashcards(prev => prev.map(fc => 
-            fc.id === newFlashcard.id 
-            ? { ...fc, explanation: 'Details could not be fetched.' } 
-            : fc
-        ));
-    } else {
-        const details = result.details[0];
-        setFlashcards(prev => prev.map(fc => 
-            fc.id === newFlashcard.id 
-            ? { ...fc, translation: details.translation, explanation: `Root: ${details.rootWord || details.word}` } 
-            : fc
+    const result = await getLineWordDetails({ terms: [term], language: currentLanguage, context: line });
+    const details = 'error' in result ? null : result.details?.[0];
+    if (details) {
+        const filled = cardFor(details);
+        setFlashcards(prev => prev.map(fc =>
+            fc.id === newFlashcard.id ? { ...filled, id: fc.id } : fc
         ));
     }
   };
 
-
-  const handleFetchSuggestions = async () => {
-    if (!originalText.trim()) return;
-    setIsLoadingSuggestions(true);
-    setShowSuggestionsModal(true);
-
-    analytics.featureUsed('suggest_flashcards', { song_title: contentTitle });
-
-    const result = await getSuggestedFlashcards({ text: originalText, language: currentLanguage, count: 15, proficiencyLevel });
-    setIsLoadingSuggestions(false);
-    if ('error' in result) {
-      toast({ title: "Suggestions Error", description: result.error, variant: "destructive" });
-    } else {
-      setSuggestedFlashcards(result.suggestions);
-      analytics.aiCost('suggest_flashcards', 0.005, { text_length: originalText.length });
-    }
-  };
-
-  const handleAddSelectedSuggestions = (selectedItems: ExplanationItem[]) => {
-    const existingTermsLower = new Set(flashcards.map(fc => fc.term.toLowerCase()));
-    const newFlashcardsToAdd: Flashcard[] = [];
-    selectedItems.forEach(item => {
-      const termLower = item.term.toLowerCase();
-      if (!existingTermsLower.has(termLower)) {
-        newFlashcardsToAdd.push({
-          id: crypto.randomUUID(),
-          term: item.term,
-          explanation: item.explanation,
-          usageExamples: item.usageExamples || [],
-          isEnriched: false,
-        });
-        existingTermsLower.add(termLower);
-      }
-    });
-    const addedCount = newFlashcardsToAdd.length;
-
-    if (addedCount > 0) {
-      setFlashcards(prev => [...prev, ...newFlashcardsToAdd]);
-    }
-
-    if (addedCount > 0) {
-      toast({ title: "Flashcards Added!", description: `${addedCount} new flashcards added to your deck.` });
-    } else if (selectedItems.length > 0) {
-      toast({ title: "No New Flashcards", description: "Selected items were already in your deck or no new items to add." });
-    }
-  };
 
   const handleRemoveFlashcard = (id: string) => {
     setFlashcards(prev => prev.filter(card => card.id !== id));
@@ -871,13 +815,39 @@ export default function HomePageClient() {
     setShowEditDetailsModal(false);
   };
 
-  const handleFetchVocabularyForTriage = async () => {
-    if (!originalText.trim()) {
-        toast({ title: "No Text", description: "Please provide some text to find vocabulary.", variant: "destructive" });
-        return;
+  /** Slang, idioms and references the song analysis already found, one per term. */
+  const collectSongNotes = (): ExplanationItem[] => {
+    const seen = new Set<string>();
+    const notes: ExplanationItem[] = [];
+    for (const line of new Set(lines)) {
+      if (!line.trim()) continue;
+      for (const note of getCachedAnalysis(line, currentLanguage)?.explanation?.explanations ?? []) {
+        const key = note.term.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        notes.push(note);
+      }
     }
+    return notes;
+  };
 
-    analytics.featureUsed('vocabulary_triage', { song_title: contentTitle });
+  /** Lyric line (and its translation) where a term first appears, for the card's example. */
+  const lineContextFor = (term: string) => {
+    const i = findLineIndexForTerm(lines, term);
+    if (i === -1) return {};
+    return { line: lines[i], lineTranslation: getCachedAnalysis(lines[i], currentLanguage)?.lineTranslation ?? null };
+  };
+
+  // "Build my deck": one sorter (know / don't know) over the song's slang and
+  // idioms first (free, from the song analysis), then its key vocabulary.
+  const handleBuildDeck = async () => {
+    if (!originalText.trim()) return;
+
+    analytics.featureUsed('build_deck', { song_title: contentTitle });
+
+    const inDeck = new Set(flashcards.map(fc => fc.term.toLowerCase()));
+    const notes = collectSongNotes().filter(n => !inDeck.has(n.term.toLowerCase()));
+    setTriageNotes(new Map(notes.map(n => [n.term.toLowerCase(), n])));
 
     setIsLoadingTriage(true);
     setTriageVocabulary(null);
@@ -885,102 +855,88 @@ export default function HomePageClient() {
     setShowTriageModal(true);
 
     const triageResult = await getVocabularyTriage({ text: originalText, language: currentLanguage, count: 40, proficiencyLevel });
-    if ('error' in triageResult) {
+    const words = 'error' in triageResult ? [] : triageResult.items;
+    if ('error' in triageResult && notes.length === 0) {
         toast({ title: "Vocabulary Error", description: triageResult.error, variant: "destructive" });
+        setShowTriageModal(false);
         setIsLoadingTriage(false);
         return;
     }
 
-    const existingFlashcardTerms = new Set(flashcards.map(fc => fc.term.toLowerCase()));
-    const filteredItems = triageResult.items.filter(item => !existingFlashcardTerms.has(item.term.toLowerCase()));
-    const uniqueItems = filteredItems.filter((item, idx, arr) => arr.findIndex(i => eqIgnoreCase(i.term, item.term)) === idx).sort((a, b) => a.term.localeCompare(b.term));
+    const noteTerms = new Set(notes.map(n => n.term.toLowerCase()));
+    const uniqueWords = words
+      .filter(item => !inDeck.has(item.term.toLowerCase()) && !noteTerms.has(item.term.toLowerCase()))
+      .filter((item, idx, arr) => arr.findIndex(i => eqIgnoreCase(i.term, item.term)) === idx)
+      .sort((a, b) => a.term.localeCompare(b.term));
 
-    setTriageVocabulary(uniqueItems.map(item => item.term));
-
-    const detailsFromTriage: WordDetails[] = uniqueItems.map(item => ({
+    setTriageVocabulary([...notes.map(n => n.term), ...uniqueWords.map(item => item.term)]);
+    setTriageVocabularyDetails(uniqueWords.map(item => ({
       word: item.term,
       translation: item.translation,
       rootWord: item.rootWord,
       partOfSpeech: item.partOfSpeech,
       alternateMeanings: item.alternateMeanings,
-    }));
-    setTriageVocabularyDetails(detailsFromTriage);
+    })));
 
     analytics.aiCost('vocabulary_triage', 0.005, {
         text_length: originalText.length,
-        vocab_count: uniqueItems.length
+        vocab_count: uniqueWords.length,
+        note_count: notes.length,
     });
 
     setIsLoadingTriage(false);
   };
-  
+
   const handleCreateFlashcardsFromTriage = async (unknownWords: string[]) => {
     if (unknownWords.length === 0) {
       toast({ title: "No Words to Add", description: "You've marked all words as known." });
       return;
     }
-  
+
     const wordsToAdd = unknownWords.filter(term =>
       !flashcards.find(fc => eqIgnoreCase(fc.term, term))
     );
-  
+
     if (wordsToAdd.length === 0) {
       toast({ title: "No New Flashcards", description: "All selected unknown words are already in your deck." });
       setShowTriageModal(false);
       return;
     }
-  
+
     setShowTriageModal(false);
     setIsLoadingCreatingFlashcards(true);
-  
+
     const wordsToFetchDetailsFor: string[] = [];
     const newFlashcards: Flashcard[] = [];
-    
-    if (triageVocabularyDetails) {
-      wordsToAdd.forEach(word => {
-        const detail = triageVocabularyDetails.find(d => d.word === word);
-        if (detail) {
-          newFlashcards.push({
-            id: crypto.randomUUID(),
-            term: word,
-            translation: detail.translation || '',
-            explanation: `Root: ${detail.rootWord || detail.word}`,
-            isEnriched: false,
-          });
-        } else {
-          wordsToFetchDetailsFor.push(word);
-        }
-      });
-    } else {
-      wordsToFetchDetailsFor.push(...wordsToAdd);
-    }
-    
-    if (wordsToFetchDetailsFor.length > 0) {
-      const batchSize = 10;
-      for (let i = 0; i < wordsToFetchDetailsFor.length; i += batchSize) {
-        const batch = wordsToFetchDetailsFor.slice(i, i + batchSize);
-        const result = await getLineWordDetails({ terms: batch, language: currentLanguage });
 
-        if (!('error' in result)) {
-          result.details.forEach((details, index) => {
-            if (details) {
-              const term = batch[index];
-              newFlashcards.push({
-                id: crypto.randomUUID(),
-                term: term,
-                translation: details.translation || '',
-                explanation: `Root: ${details.rootWord || details.word}`,
-                isEnriched: false,
-              });
-            }
-          });
-        }
+    wordsToAdd.forEach(term => {
+      const note = triageNotes.get(term.toLowerCase());
+      if (note) {
+        newFlashcards.push(makeFlashcard({ term, explanation: note.explanation, usageExamples: note.usageExamples, ...lineContextFor(term) }));
+        return;
       }
+      const detail = triageVocabularyDetails?.find(d => d.word === term);
+      if (detail) {
+        newFlashcards.push(makeFlashcard({ term, translation: detail.translation, rootWord: detail.rootWord, ...lineContextFor(term) }));
+      } else {
+        wordsToFetchDetailsFor.push(term);
+      }
+    });
+
+    for (let i = 0; i < wordsToFetchDetailsFor.length; i += 10) {
+      const batch = wordsToFetchDetailsFor.slice(i, i + 10);
+      const result = await getLineWordDetails({ terms: batch, language: currentLanguage });
+      if ('error' in result) continue;
+      result.details.forEach((details, index) => {
+        if (!details) return;
+        const term = batch[index];
+        newFlashcards.push(makeFlashcard({ term, translation: details.translation, rootWord: details.rootWord, ...lineContextFor(term) }));
+      });
     }
 
     const successfulCount = newFlashcards.length;
     const errorCount = wordsToAdd.length - successfulCount;
-  
+
     if (successfulCount > 0) {
       setFlashcards(prev => [...prev, ...newFlashcards]);
       toast({
@@ -1186,15 +1142,11 @@ export default function HomePageClient() {
                   <FlashcardDeck
                     flashcards={flashcards}
                     onRemoveFlashcard={handleRemoveFlashcard}
-                    language={currentLanguage}
-                    originalText={originalText}
                     isCreating={isCreatingFlashcards}
                     onPrint={handlePrintFlashcards}
                     onShareDeck={handleShareDeck}
-                    onFetchSuggestions={handleFetchSuggestions}
-                    isLoadingSuggestions={isLoadingSuggestions}
-                    onFetchVocabulary={handleFetchVocabularyForTriage}
-                    isLoadingVocabulary={isLoadingTriage}
+                    onBuildDeck={handleBuildDeck}
+                    isLoadingBuildDeck={isLoadingTriage}
                     hasContent={!!originalText.trim()}
                   />
                 </div>
@@ -1262,16 +1214,7 @@ export default function HomePageClient() {
       </footer>
       </div>
 
-      <SuggestedFlashcardsModal
-        isOpen={showSuggestionsModal}
-        onClose={() => setShowSuggestionsModal(false)}
-        suggestions={suggestedFlashcards}
-        onAddSelected={handleAddSelectedSuggestions}
-        isLoading={isLoadingSuggestions}
-        language={currentLanguage}
-        existingFlashcards={flashcards}
-      />
-       <VocabularyTriageModal
+      <VocabularyTriageModal
         isOpen={showTriageModal}
         onClose={() => setShowTriageModal(false)}
         vocabulary={triageVocabulary}
@@ -1279,7 +1222,8 @@ export default function HomePageClient() {
         isLoading={isLoadingTriage}
         language={currentLanguage}
         originalText={originalText}
-        vocabularyDetails={triageVocabularyDetails} 
+        vocabularyDetails={triageVocabularyDetails}
+        notes={triageNotes}
       />
       <EditDetailsModal
         isOpen={showEditDetailsModal}
