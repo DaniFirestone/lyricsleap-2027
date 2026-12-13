@@ -109,7 +109,7 @@ describe('SongAnalysisRunner', () => {
     expect(onLine).toHaveBeenCalledTimes(5);
   });
 
-  it('retries only the incomplete lines, then gives up', async () => {
+  it('retries only the incomplete lines, then keeps what came back', async () => {
     const chunks = chunksOf(2);
     const analyze = vi.fn(async (c: (typeof chunks)[number]) =>
       c.lines.map((l) => (l.lineNumber === 2 ? answerFor(l, { words: [] }) : answerFor(l))),
@@ -117,9 +117,20 @@ describe('SongAnalysisRunner', () => {
     const done = new Promise<{ analyzed: number; failed: number }>((resolve) => {
       new SongAnalysisRunner({ chunks, language: 'Spanish', onLine: () => {}, onDone: resolve, analyze }).start();
     });
-    expect(await done).toEqual({ analyzed: 1, failed: 1 });
+    expect(await done).toEqual({ analyzed: 2, failed: 0 });
     expect(analyze).toHaveBeenCalledTimes(2);
     expect(analyze.mock.calls[1][0].lines.map((l) => l.lineNumber)).toEqual([2]);
+  });
+
+  it('gives up on a line with no translation after the retry', async () => {
+    const chunks = chunksOf(2);
+    const analyze = vi.fn(async (c: (typeof chunks)[number]) =>
+      c.lines.map((l) => (l.lineNumber === 2 ? answerFor(l, { translation: '' }) : answerFor(l))),
+    );
+    const done = new Promise<{ analyzed: number; failed: number }>((resolve) => {
+      new SongAnalysisRunner({ chunks, language: 'Spanish', onLine: () => {}, onDone: resolve, analyze }).start();
+    });
+    expect(await done).toEqual({ analyzed: 1, failed: 1 });
   });
 
   it('retries a chunk whose call failed', async () => {
@@ -195,5 +206,43 @@ describe('first chunk size', () => {
   it('keeps the first chunk small so the top of the song is ready first', () => {
     const many = Array.from({ length: 20 }, (_, i) => `línea número ${i}`);
     expect(planSongAnalysis(many, 'Spanish').map((c) => c.lines.length)).toEqual([3, 8, 8, 1]);
+  });
+});
+
+describe('accented look-alike words in one line', () => {
+  const line = planSongAnalysis(['Y dime qué quieres beber, es que tú eres mi bebé'], 'Spanish')[0].lines[0];
+
+  it('keeps qué and que apart when both are terms', () => {
+    const answer: AnalyzedLine = {
+      lineNumber: 1, translation: 'x', culturalNotes: [],
+      words: line.terms.map((t, i) => ({ termNumber: i + 1, word: t, translation: `gloss-${t}` })),
+    };
+    const result = buildLineAnalysis(line, answer, 'Spanish');
+    expect(result).not.toBeNull();
+    for (const t of line.terms) {
+      expect(result!.wordDetails.find((d) => d.word === t)?.translation).toBe(`gloss-${t}`);
+    }
+  });
+
+  it('keeps a partial line on the last attempt', () => {
+    const answer: AnalyzedLine = {
+      lineNumber: 1, translation: 'x', culturalNotes: [],
+      words: [{ termNumber: 1, word: line.terms[0], translation: 'g' }],
+    };
+    expect(buildLineAnalysis(line, answer, 'Spanish')).toBeNull();
+    expect(buildLineAnalysis(line, answer, 'Spanish', { allowPartial: true })?.wordDetails.length).toBeGreaterThan(0);
+  });
+});
+
+describe('slang spellings filled by code', () => {
+  it('adds standardForm when Claude leaves it out, and keeps Claude’s when given', () => {
+    const line = planSongAnalysis(["Ahí, donde no has llegao, sabes que yo te llevaré"], 'Spanish')[0].lines[0];
+    const answer: AnalyzedLine = {
+      lineNumber: 1, translation: 'x', culturalNotes: [],
+      words: line.terms.map((t, i) => ({ termNumber: i + 1, word: t, translation: 'g', partOfSpeech: 'verb' })),
+    };
+    const result = buildLineAnalysis(line, answer, 'Spanish')!;
+    expect(result.wordDetails.find((d) => d.word === 'llegao')?.standardForm).toBe('llegado');
+    expect(result.wordDetails.find((d) => d.word === 'sabes')?.standardForm).toBeUndefined();
   });
 });

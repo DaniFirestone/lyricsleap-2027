@@ -140,7 +140,9 @@ export class SongAnalysisRunner {
     const byNumber = new Map((answers ?? []).map((a) => [a.lineNumber, a]));
     const missing: PlannedLine[] = [];
     for (const line of chunk.lines) {
-      const analysis = buildLineAnalysis(line, byNumber.get(line.lineNumber), this.opts.language);
+      const analysis = buildLineAnalysis(line, byNumber.get(line.lineNumber), this.opts.language, {
+        allowPartial: attempt >= this.maxAttempts,
+      });
       if (analysis) {
         this.analyzed.add(line.lineNumber);
         this.opts.onLine(line, analysis);
