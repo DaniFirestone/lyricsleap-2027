@@ -118,6 +118,21 @@ export function toOutputSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   return json;
 }
 
+/**
+ * Request fields that turn thinking off for a model. Fast lookups are short and
+ * structured, so thinking only adds seconds. Each generation spells this
+ * differently: Haiku 5.5 thinks by default and takes `disabled`; Sonnet 5.5
+ * rejects `disabled` and uses `between_tools`; older models don't think unless
+ * asked. Opus 5.5 can't turn thinking off, so it isn't a fast-tier option.
+ */
+export function thinkingOff(model: string): Partial<Anthropic.MessageCreateParamsNonStreaming> {
+  if (model.startsWith('claude-haiku-5')) return { thinking: { type: 'disabled' } };
+  if (model.startsWith('claude-sonnet-5-5')) {
+    return { thinking: { type: 'between_tools' } } as unknown as Partial<Anthropic.MessageCreateParamsNonStreaming>;
+  }
+  return {};
+}
+
 export function mapApiError(error: unknown): AIError {
   if (error instanceof AIError) return error;
   if (error instanceof Anthropic.RateLimitError) return new AIError('rate_limited', error.message, { cause: error });
@@ -163,9 +178,7 @@ export async function callClaude<T>(
       {
         model,
         max_tokens: maxTokens,
-        // Fast lookups are short and structured: thinking only adds seconds.
-        // Claude Haiku 5.5 thinks by default, so turn it off explicitly.
-        ...(tier === 'fast' ? { thinking: { type: 'disabled' as const } } : {}),
+        ...(tier === 'fast' ? thinkingOff(model) : {}),
         system,
         output_config: { format: { type: 'json_schema', schema: toOutputSchema(schema as z.ZodTypeAny) } },
         messages: [{ role: 'user', content: userPrompt }],

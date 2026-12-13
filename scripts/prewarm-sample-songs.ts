@@ -2,12 +2,12 @@ import { config } from 'dotenv';
 config();
 
 import { SAMPLE_SONGS_BY_SLUG } from '@/lib/sample-song-slugs';
-import { splitLines, splitWords } from '@/lib/song-tokenize';
+import { normalizeText, splitLines, splitWords } from '@/lib/song-tokenize';
+import { planSongAnalysis, chunkRequest } from '@/lib/song-analysis';
 import {
   getFullTranslation,
-  getCulturalContext,
-  getLineWordDetails,
   getWordDeepDive,
+  analyzeSongChunk,
 } from '@/app/actions';
 import type { ProficiencyLevel } from '@/types/lyricsleap';
 
@@ -88,41 +88,28 @@ async function prewarmSong(
     }),
   );
 
+  // Song analysis: the exact chunk requests the app sends when a song opens
+  // (same normalization, artist and default proficiency), so visitors get
+  // every line from the shared Firestore cache.
+  const appLines = splitLines(normalizeText(song.lyrics));
+  const chunks = planSongAnalysis(appLines, song.language);
+  await runWithConcurrency(chunks, 3, async (chunk) => {
+    await timed(stats, `${slug} song-analysis[chunk ${chunk.id}]`, () =>
+      analyzeSongChunk(
+        chunkRequest(chunk, {
+          language: song.language,
+          artist: song.artist,
+          proficiencyLevel: undefined,
+          songText: appLines.join('\n'),
+        }),
+      ),
+    );
+  });
+
   let totalWords = 0;
   for (const line of nonEmptyLines) {
     const words = splitWords(line);
     totalWords += words.length;
-
-    // Per-line translation: matches the shape used by line clicks in
-    // HomePageClient (lines: [singleLine]), distinct from the full-song
-    // call above which has its own cache entry.
-    await timed(stats, `${slug} per-line-translation`, () =>
-      getFullTranslation({
-        lines: [line],
-        sourceLanguage: song.language,
-        targetLanguage: 'English',
-      }),
-    );
-
-    await timed(stats, `${slug} word-details`, () =>
-      getLineWordDetails({
-        terms: words,
-        language: song.language,
-        context: line,
-      }),
-    );
-
-    // Cultural context — warm the undefined (app default) variant only.
-    // Users who set a named proficiency level get one cold call after changing,
-    // then it's cached. Warming all 3 levels would quadruple prewarm time for minimal gain.
-    await timed(stats, `${slug} cultural-context`, () =>
-      getCulturalContext({
-        text: line,
-        language: song.language,
-        artist: song.artist,
-        proficiencyLevel: undefined,
-      }),
-    );
 
     if (!skipDeepDive) {
       const tasks: { word: string; level: ProficiencyLevel }[] = [];
@@ -150,9 +137,15 @@ async function prewarmSong(
 }
 
 async function main(): Promise<void> {
-  // --no-deep-dive skips the word deep-dive section (gemini-2.5-pro calls).
+  // --no-deep-dive skips the word deep-dive section (Claude calls, 3 levels per word).
   // Useful when deep dives are already cached and you only need to warm
-  // translation / word-details / cultural-context (all Flash).
+  // the full translation and song analysis.
+  // ai-cache only writes to Firestore when it can find credentials; without
+  // them this script would spend money and cache nothing.
+  if (!process.env.K_SERVICE && !process.env.GOOGLE_APPLICATION_CREDENTIALS && !process.env.FIRESTORE_EMULATOR_HOST) {
+    console.error('Set GOOGLE_APPLICATION_CREDENTIALS (or FIRESTORE_EMULATOR_HOST) so results are saved to Firestore.');
+    process.exit(1);
+  }
   const args = process.argv.slice(2);
   const noDeepDive = args.includes('--no-deep-dive');
   const filter = args.find(a => !a.startsWith('--'));

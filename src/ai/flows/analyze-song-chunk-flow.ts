@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { callClaude } from '@/ai/client';
+import { callClaude, type CallClaudeOptions } from '@/ai/client';
 import { WORD_ANALYST_PERSONA, getProficiencyInstruction } from '@/ai/system-prompts';
 import { WordDetailSchema } from '@/ai/flows/get-line-word-details-flow';
 
@@ -76,7 +76,11 @@ For EACH line return lineNumber, translation, words and culturalNotes.
 ${lineBlock}`;
 }
 
-export async function analyzeSongChunk(input: AnalyzeSongChunkInput): Promise<AnalyzeSongChunkOutput> {
+/** `opts.model` lets the eval compare models; the app uses the fast tier. */
+export async function analyzeSongChunk(
+  input: AnalyzeSongChunkInput,
+  opts: { model?: string; onUsage?: CallClaudeOptions['onUsage'] } = {},
+): Promise<AnalyzeSongChunkOutput> {
   const termCount = input.lines.reduce((n, l) => n + l.terms.length, 0);
   return callClaude(
     WORD_ANALYST_PERSONA + getProficiencyInstruction(input.proficiencyLevel),
@@ -84,6 +88,8 @@ export async function analyzeSongChunk(input: AnalyzeSongChunkInput): Promise<An
     AnalyzeSongChunkOutputSchema,
     {
       tier: 'fast',
+      model: opts.model,
+      onUsage: opts.onUsage,
       // ~60 tokens per word entry plus translation and notes per line.
       maxTokens: Math.min(16000, 1500 + termCount * 90 + input.lines.length * 250),
       cachedContext: input.songText ? `Full song, for context only:\n${input.songText}` : undefined,

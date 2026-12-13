@@ -14,33 +14,37 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - `npm run build` / `npm start` — production build + run
 - `npm run typecheck` — `tsc --noEmit`
 - `npm run lint` — `next lint` (currently broken: `.eslintrc.json` extends `next/typescript` which fails to load)
-- `npm run genkit:dev` / `npm run genkit:watch` — Genkit dev UI
+- `npm test` — Vitest unit tests (node env)
+- `npm run prewarm` — fill the shared Firestore cache for the sample songs (needs `ANTHROPIC_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS`)
+- Model eval for the song analysis: `npx vite-node --config vitest.config.ts scripts/eval-song-analysis.ts` (`-- --check` validates the gold set for free)
 
 ## Core Technologies
 
 - **Next.js 15.5.9**, **React 18.3.1**, TypeScript, Tailwind CSS
-- **Genkit 1.29** + `@genkit-ai/googleai` (Gemini 2.0 Flash) for all LLM calls
+- **Anthropic SDK** (`@anthropic-ai/sdk`) for all LLM calls, through `callClaude` in `src/ai/client.ts`
 - **Radix UI** primitives in `src/components/ui/`
-- State: plain React hooks — everything hangs off `src/app/page.tsx`
+- State: plain React hooks — everything hangs off `src/app/HomePageClient.tsx`
 
 ## Directory Structure
 
 ### `src/app/` — App Router
-- `page.tsx` — main client component, owns all app state (content, lines, translations, word details, flashcards, proficiency, prefetch cache)
-- `actions.ts` — server actions that wrap Genkit flows for client calls
+- `page.tsx` — thin `<Suspense>` wrapper around `HomePageClient.tsx`
+- `HomePageClient.tsx` — main client component, owns all app state (content, lines, translations, word details, flashcards, proficiency, song analysis, prefetch cache)
+- `actions.ts` — server actions that wrap the AI flows (cached) for client calls
 - `layout.tsx`, `globals.css`, `sitemap.ts`, `not-found.tsx`
 - Route segments:
   - `about/` — about/marketing page
-  - `agents/` — embedded Genkit agent pages
   - `api/` — Next.js route handlers
   - `audit/` — admin view of AI call logs (see `/audit` in browser)
-  - `tools/` — standalone internal tools
   - `print-song/`, `print-flashcards/` — print-optimized routes
+  - `s/[slug]` — share links for sample songs
 
 ### `src/ai/`
-- `genkit.ts` — Genkit init with Google AI plugin
-- `dev.ts` — Genkit dev entrypoint
-- `flows/` — **11 flows, one per file.** Each defines Zod input/output, wraps a Gemini prompt, and is surfaced via `actions.ts`:
+- `client.ts` — `callClaude(system, prompt, zodSchema, options)`: structured outputs (`output_config` JSON schema), model tiers (`fast` = Claude Haiku 5.5 with thinking off, `rich` = Sonnet 4.6; override with `AI_MODEL_FAST` / `AI_MODEL_RICH`), SDK retries, `AIError` + `aiErrorMessage` for plain UI errors.
+- `usage.ts` — per-call model/latency/tokens/cost, collected by `withCache` into the audit log.
+- `system-prompts.ts` — short personas plus `getProficiencyInstruction`.
+- `flows/` — **12 flows, one per file.** Each defines Zod input/output, calls `callClaude`, and is surfaced via `actions.ts`:
+  - *Song analysis*: `analyze-song-chunk-flow` — translation, word details and cultural notes for ~8 lines at a time, run in the background when a song loads
   - *Analysis*: `cultural-context-explanation`, `detect-grammar-patterns`, `get-line-word-details` (word-level POS/conjugation/person/standardForm/rootWord), `get-word-deep-dive`, `get-flashcard-details`
   - *Translation*: `translate-text-flow`, `detect-and-translate-multilingual-flow`, `generate-examples-flow`
   - *Vocabulary*: `suggest-flashcards-flow`, `extract-vocabulary-flow`, `vocabulary-triage-flow`
@@ -54,6 +58,9 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 ### `src/components/ui/` — generic Radix-based primitives (button, card, dialog, popover, badge, etc.)
 
 ### `src/lib/`
+- `song-tokenize.ts` — `normalizeText`, `splitLines`, `splitWords`, `segmentLine`, `wordKey`, `uniqueLines`. **Single source for line/word splitting**; the reading view and AI calls must agree on word indexes.
+- `song-analysis.ts` / `song-analysis-runner.ts` — plan analysis chunks (repeated lines once, Spanish function words from `spanish-function-words.ts`), run them in the background with click-to-prioritize, and write each line into the session line cache.
+- `ai-cache.ts` — `withCache(name, ttl, fn)`: in-memory + Firestore `ai_cache` (shared by all users), audit log in `ai_audit_logs`. Skips Firestore locally when no Google credentials are set.
 - `utils.ts` — `cn()` (tailwind-merge) and `eqIgnoreCase()` (nullable-safe string compare). **Single source for both.**
 - `grammar-labels.ts` — Spanish `CONJUGATION_LABELS` / `PERSON_LABELS` maps plus `conjugationPhrase()` and `posLabel()`. Used by popovers to render human-readable grammar info.
 - `spanish-multi-meaning-words.ts` — curated allowlist of polysemous Spanish **content** words (function words/copulas excluded). The orange chip highlight + popover "Other meanings" block are opt-in via the Word-by-Word reveal toggle and fire only when the word is on the allowlist AND the AI returned `alternateMeanings` for it in context. Callers still gate on `language === 'Spanish'`.
@@ -67,17 +74,18 @@ Types for flashcards, AI explanation outputs, word details, proficiency levels.
 2. **Word popovers** — click a word badge to see translation, POS (via `posLabel`), conjugation + person (via `conjugationPhrase`), `standardForm` for slang (e.g. `llegao → llegado`), `rootWord` for non-matching lemmas. Polysemous Spanish words get an orange-highlighted translation.
 3. **Flashcards** — three creation paths: manual add from cultural-context terms, AI-suggested set, and vocabulary triage (mark known/unknown, convert unknown to flashcards).
 4. **Proficiency levels** — user-selectable level is passed into flows that support it, so explanations are pitched appropriately.
-5. **AI caching + prefetch** — `page.tsx` prefetches the first line's context eagerly and adjacent lines on click via `prefetchCacheRef`; server actions also cache where applicable.
-6. **Analytics** — `analytics.featureUsed(...)` calls throughout `page.tsx` track flashcard adds, song loads, etc.
-7. **Admin `/audit`** — browsable table of recent AI invocations (inputs, outputs, env) for debugging prompts.
+5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a click ahead of the analysis waits briefly, then falls back to the per-line calls. Server actions cache in Firestore.
+6. **Analytics** — `analytics.featureUsed(...)` calls throughout `HomePageClient.tsx` track flashcard adds, song loads, etc.
+7. **Admin `/audit`** — browsable table of recent AI invocations (inputs, outputs, env, time and cost) for debugging prompts.
 
 ## AI Flow Pattern
 
 Every flow in `src/ai/flows/*.ts`:
-1. Defines a Zod schema for input and output (prefer enums for constrained fields — see `POS`/`CONJUGATION`/`PERSON` in `get-line-word-details-flow.ts`).
-2. Calls `ai.definePrompt(...)` with a system persona + Handlebars prompt.
-3. Exports an async function that runs the prompt and validates output.
-4. Is re-exported through `src/app/actions.ts` as a server action.
+1. Defines a Zod schema for input and output (prefer enums for constrained fields — see `POS`/`CONJUGATION`/`PERSON` in `get-line-word-details-flow.ts`). Avoid `$ref`-producing shapes; structured outputs needs a plain JSON schema.
+2. Calls `callClaude(persona, prompt, OutputSchema, { tier, maxTokens })` — `fast` for short structured lookups, `rich` for longer explanations.
+3. Exports an async function returning the validated output; errors are `AIError`.
+4. Is re-exported through `src/app/actions.ts` as a server action wrapped in `withCache`, returning `{ error: aiErrorMessage(error) }` on failure.
+5. Never asks Claude to echo lyrics back (refer to lines by number): the lyrics-reproduction filter returns a 400.
 
 When adding a flow, follow this pattern exactly. Keep prompts terse and structured; prefer enum fields over free-form strings for anything the UI needs to branch on.
 
@@ -90,6 +98,7 @@ When adding a flow, follow this pattern exactly. Keep prompts terse and structur
 
 ## Testing & Quality
 
-- No test framework is wired up; verification is manual + `npm run typecheck`.
+- Vitest unit tests (`npm test`) cover tokenizing, caching, song analysis planning and the runner, schemas and error mapping. No component or e2e tests.
+- To click through the app without spending tokens, point `ANTHROPIC_BASE_URL` at a small fake server and run `npm run build && npx next start`.
 - `npm run lint` is currently broken (missing `next/typescript` config) — worth fixing, but existing diffs don't block on it.
-- When touching an AI flow, also update any caller in `page.tsx` / components that reads the changed fields.
+- When touching an AI flow, also update any caller in `HomePageClient.tsx` / components that reads the changed fields.

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { trackUsage, recordUsage, estimateCostUsd } from '@/ai/usage';
 import Anthropic from '@anthropic-ai/sdk';
-import { AIError, aiErrorMessage, mapApiError } from '@/ai/client';
+import { AIError, aiErrorMessage, mapApiError, thinkingOff } from '@/ai/client';
 
 const zeroTokens = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -66,5 +66,13 @@ describe('AI error messages', () => {
   it('uses a generic message for non-AI errors', () => {
     expect(aiErrorMessage(new Error('zod details'))).toBe('Something went wrong. Please try again.');
     expect(aiErrorMessage(new AIError('refused', 'x'))).toMatch(/couldn't help/);
+  });
+});
+
+describe('thinkingOff', () => {
+  it('uses each model generation\'s own way to turn thinking off', () => {
+    expect(thinkingOff('claude-haiku-5-5')).toEqual({ thinking: { type: 'disabled' } });
+    expect(thinkingOff('claude-sonnet-5-5')).toEqual({ thinking: { type: 'between_tools' } });
+    expect(thinkingOff('claude-sonnet-4-6')).toEqual({});
   });
 });
