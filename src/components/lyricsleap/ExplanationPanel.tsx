@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { AIExplanation, ExplanationItem, WordDetails, ProficiencyLevel } from "@/types/lyricsleap";
+import type { AIExplanation, ExplanationItem, WordDetails } from "@/types/lyricsleap";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -33,8 +33,6 @@ interface ExplanationPanelProps {
   isLoadingLineWordDetails: boolean;
   language: string;
   originalText: string;
-  proficiencyLevel?: ProficiencyLevel;
-  onProficiencyChange?: (level: ProficiencyLevel | undefined) => void;
 }
 
 type ParsedExample = { original: string; translation: string | null };
@@ -272,8 +270,6 @@ export function ExplanationPanel({
   isLoadingLineWordDetails,
   language,
   originalText,
-  proficiencyLevel,
-  onProficiencyChange,
 }: ExplanationPanelProps) {
   const [grammarPatterns, setGrammarPatterns] = useState<any[] | null>(null);
   const [isLoadingGrammar, setIsLoadingGrammar] = useState(false);
@@ -303,7 +299,6 @@ export function ExplanationPanel({
         const result = await getGrammarPatterns({
           text: selectedLineText,
           language,
-          proficiencyLevel,
         });
 
         if ('error' in result) {
@@ -321,7 +316,7 @@ export function ExplanationPanel({
     };
 
     fetchGrammar();
-  }, [grammarExpanded, selectedLineText, language, proficiencyLevel, grammarCache, grammarFetchedForLine]);
+  }, [grammarExpanded, selectedLineText, language, grammarCache, grammarFetchedForLine]);
 
   // Chips open the word's popover in the lyrics, so each word's details live in one place.
   const selectWord = (word: string) => {

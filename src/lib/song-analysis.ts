@@ -94,12 +94,11 @@ export function planSongAnalysis(lines: string[], language: string, chunkSize = 
 /** The request for one chunk. */
 export function chunkRequest(
   chunk: PlannedChunk,
-  context: { language: string; artist?: string; proficiencyLevel?: string; songText?: string },
+  context: { language: string; artist?: string; songText?: string },
 ): AnalyzeSongChunkInput {
   return {
     language: context.language,
     artist: context.artist,
-    proficiencyLevel: context.proficiencyLevel,
     songText: context.songText,
     lines: chunk.lines.map((l) => ({ lineNumber: l.lineNumber, text: l.text, terms: l.terms })),
   };

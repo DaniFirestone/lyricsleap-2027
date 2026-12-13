@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { callClaude } from '@/ai/client';
-import { WORD_ANALYST_PERSONA, getProficiencyInstruction } from '@/ai/system-prompts';
+import { WORD_ANALYST_PERSONA } from '@/ai/system-prompts';
 
 const AlternateMeaningSchema = z.object({
   meaning: z.string().describe('A brief alternate English meaning (1-3 words).'),
@@ -20,7 +20,6 @@ export const VocabularyTriageInputSchema = z.object({
   text: z.string().describe('The full text to analyze for vocabulary.'),
   language: z.string().describe('The language of the text (e.g., Spanish).'),
   count: z.number().optional().describe('Approximate number of vocabulary items to extract (default: 30).'),
-  proficiencyLevel: z.string().optional().describe('Learner proficiency level: beginner, intermediate, or advanced.'),
 });
 export type VocabularyTriageInput = z.infer<typeof VocabularyTriageInputSchema>;
 
@@ -30,7 +29,7 @@ export const VocabularyTriageOutputSchema = z.object({
 export type VocabularyTriageOutput = z.infer<typeof VocabularyTriageOutputSchema>;
 
 export async function vocabularyTriage(input: VocabularyTriageInput): Promise<VocabularyTriageOutput> {
-  const system = WORD_ANALYST_PERSONA + getProficiencyInstruction(input.proficiencyLevel);
+  const system = WORD_ANALYST_PERSONA;
   const count = input.count ?? 30;
   return callClaude(
     system,

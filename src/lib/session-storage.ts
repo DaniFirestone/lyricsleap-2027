@@ -1,4 +1,4 @@
-import type { Flashcard, ProficiencyLevel } from '@/types/lyricsleap';
+import type { Flashcard } from '@/types/lyricsleap';
 
 const SESSION_KEY = 'lyricsleap:session:v1';
 const SCHEMA_VERSION = 1 as const;
@@ -11,7 +11,6 @@ export interface SessionSnapshot {
   contentArtist?: string;
   contentLanguages?: string;
   currentLanguage: string;
-  proficiencyLevel?: ProficiencyLevel;
   flashcards: Flashcard[];
   selectedLineIndex: number | null;
   selectedWord: { word: string; lineIndex: number; wordIndex: number } | null;

@@ -67,7 +67,7 @@ const FLOW_REFERENCE = [
     name: 'Cultural Explanation',
     goal: 'Identify and explain slang, regionalisms, and idioms that standard dictionaries miss.',
     logic: 'Employs a "Linguist Persona" system prompt. Instructs AI to look for street-level meanings and provides 2-3 usage examples per term.',
-    input: 'Text string, Artist/Genre (optional), Proficiency Level.',
+    input: 'Text string, Artist/Genre (optional).',
     output: 'List of terms with detailed explanations and contextual examples.'
   },
   {

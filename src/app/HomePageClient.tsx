@@ -13,7 +13,7 @@ import { WordDeepDivePanel } from '@/components/lyricsleap/WordDeepDivePanel';
 import { getFullTranslation, getMultilingualTranslation, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
 import { planSongAnalysis, chunkRequest, buildLineAnalysis, type LineAnalysis } from '@/lib/song-analysis';
 import { SongAnalysisRunner } from '@/lib/song-analysis-runner';
-import type { AIExplanation, Flashcard, WordDetails, ProficiencyLevel, WordDeepDive } from '@/types/lyricsleap';
+import type { AIExplanation, Flashcard, WordDetails, WordDeepDive } from '@/types/lyricsleap';
 import { useToast } from "@/hooks/use-toast";
 import { getCachedAnalysis, setCachedAnalysis, clearAnalysisCache } from '@/lib/line-analysis-cache';
 import { readSession, writeSession } from '@/lib/session-storage';
@@ -54,8 +54,6 @@ export default function HomePageClient() {
   const {
     preferredLanguage,
     setPreferredLanguage,
-    preferredProficiencyLevel,
-    setPreferredProficiencyLevel,
     rememberSession,
     isHydrated: prefsHydrated,
   } = usePreferences();
@@ -100,15 +98,12 @@ export default function HomePageClient() {
 
   const [showEditDetailsModal, setShowEditDetailsModal] = useState(false);
 
-  // Proficiency level (subtle, backend-ready)
-  const [proficiencyLevel, setProficiencyLevel] = useState<ProficiencyLevel | undefined>(undefined);
-
   const {
     flashcards, setFlashcards, deckTerms, isCreatingFlashcards,
     handleAddToFlashcards, handleQuickAddToFlashcards, handleRemoveFlashcard, handleRemoveFlashcardByTerm,
     handlePrintFlashcards, handleBuildDeck, handleCreateFlashcardsFromTriage, triage,
   } = useFlashcardDeck({
-    lines, originalText, currentLanguage, contentTitle, contentArtist, proficiencyLevel,
+    lines, originalText, currentLanguage, contentTitle, contentArtist,
     selectedLineIndex, selectedLineTranslation, lineWordDetails,
   });
 
@@ -215,7 +210,6 @@ export default function HomePageClient() {
         setContentArtist(snap.contentArtist);
         setContentLanguages(snap.contentLanguages);
         setCurrentLanguage(snap.currentLanguage);
-        setProficiencyLevel(snap.proficiencyLevel);
         setFlashcards(snap.flashcards);
         setFullTranslationLines(snap.fullTranslationLines);
         setLineLanguages(snap.lineLanguages);
@@ -238,9 +232,6 @@ export default function HomePageClient() {
     if (!prefsHydrated || !isHydrated) return;
     if (originalText) return;
     setCurrentLanguage(preferredLanguage);
-    if (preferredProficiencyLevel !== undefined) {
-      setProficiencyLevel(preferredProficiencyLevel);
-    }
   }, [prefsHydrated, isHydrated]);
 
   useEffect(() => {
@@ -249,13 +240,6 @@ export default function HomePageClient() {
       setPreferredLanguage(currentLanguage);
     }
   }, [currentLanguage, prefsHydrated, preferredLanguage, setPreferredLanguage]);
-
-  useEffect(() => {
-    if (!prefsHydrated) return;
-    if (proficiencyLevel !== preferredProficiencyLevel) {
-      setPreferredProficiencyLevel(proficiencyLevel);
-    }
-  }, [proficiencyLevel, prefsHydrated, preferredProficiencyLevel, setPreferredProficiencyLevel]);
 
   const showLearnReviewSections = !!originalText;
 
@@ -298,7 +282,7 @@ export default function HomePageClient() {
         language,
         analyze: async (chunk) => {
           const res = await analyzeSongChunk(
-            chunkRequest(chunk, { language, artist: finalArtist, proficiencyLevel, songText }),
+            chunkRequest(chunk, { language, artist: finalArtist, songText }),
           );
           if ('error' in res) throw new Error(res.error);
           return res.lines;
@@ -448,7 +432,7 @@ export default function HomePageClient() {
     let error: string | null = null;
     if (planned) {
       const res = await analyzeSongChunk(
-        chunkRequest(chunk, { language: currentLanguage, artist: contentArtist, proficiencyLevel, songText: lines.join('\n') }),
+        chunkRequest(chunk, { language: currentLanguage, artist: contentArtist, songText: lines.join('\n') }),
       );
       if ('error' in res) error = res.error;
       else analyzed = buildLineAnalysis(planned, res.lines.find(l => l.lineNumber === planned.lineNumber), currentLanguage, { allowPartial: true });
@@ -466,7 +450,7 @@ export default function HomePageClient() {
     setIsLoadingExplanation(false);
     setIsLoadingLineWordDetails(false);
     setIsLoadingLineTranslation(false);
-  }, [lines, currentLanguage, contentArtist, proficiencyLevel, recordFastFillDetails]);
+  }, [lines, currentLanguage, contentArtist, recordFastFillDetails]);
 
   // Hovered lines jump the song analysis queue. No per-line calls.
   const handleLineHover = useCallback((index: number) => {
@@ -521,7 +505,7 @@ export default function HomePageClient() {
     if (!selectedWord || selectedLineIndex === null) return;
     const contextLine = lines[selectedLineIndex] || '';
     if (!contextLine) return;
-    const key = `${selectedWord.word.toLowerCase()}|${currentLanguage}|${contextLine}|${proficiencyLevel}`;
+    const key = `${selectedWord.word.toLowerCase()}|${currentLanguage}|${contextLine}`;
     if (prefetchedDeepDiveRef.current.has(key)) return;
     if (prefetchedDeepDiveRef.current.size >= 200) {
       prefetchedDeepDiveRef.current.clear();
@@ -531,11 +515,10 @@ export default function HomePageClient() {
       term: selectedWord.word,
       language: currentLanguage,
       context: contextLine,
-      proficiencyLevel,
     }).catch(() => {
       prefetchedDeepDiveRef.current.delete(key);
     });
-  }, [selectedWord, selectedLineIndex, lines, currentLanguage, proficiencyLevel]);
+  }, [selectedWord, selectedLineIndex, lines, currentLanguage]);
 
   const handleDeepDive = async (word: string) => {
     if (activeDeepDiveWord === word) {
@@ -545,7 +528,7 @@ export default function HomePageClient() {
     }
 
     const contextLine = selectedLineIndex !== null ? lines[selectedLineIndex] : '';
-    const cacheKey = `${word.toLowerCase()}|${currentLanguage}|${contextLine}|${proficiencyLevel}`;
+    const cacheKey = `${word.toLowerCase()}|${currentLanguage}|${contextLine}`;
     const cached = deepDiveDataCacheRef.current.get(cacheKey);
 
     setActiveDeepDiveWord(word);
@@ -564,7 +547,6 @@ export default function HomePageClient() {
         term: word,
         language: currentLanguage,
         context: contextLine,
-        proficiencyLevel,
       });
 
       if (!('error' in result)) {
@@ -895,8 +877,6 @@ export default function HomePageClient() {
                     isLoadingLineWordDetails={isLoadingLineWordDetails}
                     language={currentLanguage}
                     originalText={originalText}
-                    proficiencyLevel={proficiencyLevel}
-                    onProficiencyChange={setProficiencyLevel}
                   />
 
                   <FlashcardDeck

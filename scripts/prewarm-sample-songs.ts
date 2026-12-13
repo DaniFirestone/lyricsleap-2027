@@ -9,14 +9,12 @@ import {
   getWordDeepDive,
   analyzeSongChunk,
 } from '@/app/actions';
-import type { ProficiencyLevel } from '@/types/lyricsleap';
 
 // The default cache backend in @/lib/ai-cache uses the Firebase Admin SDK,
 // so this script automatically bypasses Firestore Security Rules as long as
 // Application Default Credentials are available
 // (`gcloud auth application-default login` locally; auto-injected in App Hosting prod).
 
-const PROFICIENCY_LEVELS: ProficiencyLevel[] = ['beginner', 'intermediate', 'advanced'];
 const DEEP_DIVE_CONCURRENCY = 4;
 const HIT_THRESHOLD_MS = 50;
 
@@ -89,7 +87,7 @@ async function prewarmSong(
   );
 
   // Song analysis: the exact chunk requests the app sends when a song opens
-  // (same normalization, artist and default proficiency), so visitors get
+  // (same normalization and artist), so visitors get
   // every line from the shared Firestore cache.
   const appLines = splitLines(normalizeText(song.lyrics));
   const chunks = planSongAnalysis(appLines, song.language);
@@ -99,7 +97,6 @@ async function prewarmSong(
         chunkRequest(chunk, {
           language: song.language,
           artist: song.artist,
-          proficiencyLevel: undefined,
           songText: appLines.join('\n'),
         }),
       ),
@@ -112,20 +109,13 @@ async function prewarmSong(
     totalWords += words.length;
 
     if (!skipDeepDive) {
-      const tasks: { word: string; level: ProficiencyLevel }[] = [];
-      for (const word of words) {
-        for (const level of PROFICIENCY_LEVELS) {
-          tasks.push({ word, level });
-        }
-      }
-
-      await runWithConcurrency(tasks, DEEP_DIVE_CONCURRENCY, async ({ word, level }) => {
-        await timed(stats, `${slug} deep-dive[${word}/${level}]`, () =>
+      // Same request the app sends when a word is selected.
+      await runWithConcurrency(words, DEEP_DIVE_CONCURRENCY, async (word) => {
+        await timed(stats, `${slug} deep-dive[${word}]`, () =>
           getWordDeepDive({
             term: word,
             language: song.language,
             context: line,
-            proficiencyLevel: level,
           }),
         );
       });
@@ -133,11 +123,11 @@ async function prewarmSong(
   }
 
   const elapsed = ((Date.now() - songStart) / 1000).toFixed(1);
-  console.log(`  ${totalWords} words × ${PROFICIENCY_LEVELS.length} levels — done in ${elapsed}s`);
+  console.log(`  ${totalWords} words — done in ${elapsed}s`);
 }
 
 async function main(): Promise<void> {
-  // --no-deep-dive skips the word deep-dive section (Claude calls, 3 levels per word).
+  // --no-deep-dive skips the word deep-dive section (one Claude call per word).
   // Useful when deep dives are already cached and you only need to warm
   // the full translation and song analysis.
   // ai-cache only writes to Firestore when it can find credentials; without

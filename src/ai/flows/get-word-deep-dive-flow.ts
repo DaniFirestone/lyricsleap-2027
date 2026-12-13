@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { callClaude } from '@/ai/client';
-import { CULTURAL_LINGUIST_PERSONA, getProficiencyInstruction } from '@/ai/system-prompts';
+import { CULTURAL_LINGUIST_PERSONA } from '@/ai/system-prompts';
 
 export const WordDeepDiveInputSchema = z.object({
   term: z.string().describe('The word or phrase to analyze.'),
@@ -8,7 +8,6 @@ export const WordDeepDiveInputSchema = z.object({
   context: z.string().optional().describe('The original sentence or text from which the term was extracted, providing context.'),
   artist: z.string().optional().describe('The artist or creator of the content, for cultural context.'),
   genre: z.string().optional().describe('The genre of the content (e.g., "reggaeton", "K-pop").'),
-  proficiencyLevel: z.string().optional().describe('Learner proficiency level: beginner, intermediate, or advanced.'),
 });
 export type WordDeepDiveInput = z.infer<typeof WordDeepDiveInputSchema>;
 
@@ -26,7 +25,7 @@ export const WordDeepDiveOutputSchema = z.object({
 export type WordDeepDiveOutput = z.infer<typeof WordDeepDiveOutputSchema>;
 
 export async function getWordDeepDive(input: WordDeepDiveInput): Promise<WordDeepDiveOutput> {
-  const system = CULTURAL_LINGUIST_PERSONA + getProficiencyInstruction(input.proficiencyLevel);
+  const system = CULTURAL_LINGUIST_PERSONA;
   const meta = [
     input.artist ? `Artist: ${input.artist}` : '',
     input.genre ? `Genre: ${input.genre}` : '',
