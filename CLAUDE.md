@@ -43,11 +43,11 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - `client.ts` — `callClaude(system, prompt, zodSchema, options)`: structured outputs (`output_config` JSON schema), model tiers (`fast` = Claude Haiku 5.5 with thinking off, `rich` = Sonnet 4.6; override with `AI_MODEL_FAST` / `AI_MODEL_RICH`), SDK retries, `AIError` + `aiErrorMessage` for plain UI errors.
 - `usage.ts` — per-call model/latency/tokens/cost, collected by `withCache` into the audit log.
 - `system-prompts.ts` — short personas plus `getProficiencyInstruction`.
-- `flows/` — **9 flows, one per file.** Each defines Zod input/output, calls `callClaude`, and is surfaced via `actions.ts`:
+- `flows/` — **8 flows, one per file.** Each defines Zod input/output, calls `callClaude`, and is surfaced via `actions.ts`:
   - *Song analysis*: `analyze-song-chunk-flow` — translation, word details and cultural notes for ~8 lines at a time, run in the background when a song loads
   - *Analysis*: `detect-grammar-patterns`, `get-line-word-details` (word-level POS/conjugation/person/standardForm/rootWord), `get-word-deep-dive`
   - *Translation*: `translate-text-flow`, `detect-and-translate-multilingual-flow`, `generate-examples-flow`
-  - *Vocabulary*: `suggest-flashcards-flow` (no UI caller since the deck flow merge), `vocabulary-triage-flow`
+  - *Vocabulary*: `vocabulary-triage-flow`
 
 ### `src/components/lyricsleap/` — 12 feature components
 - *Core reading view*: `InteractiveTextView`, `ExplanationPanel`, `Header`

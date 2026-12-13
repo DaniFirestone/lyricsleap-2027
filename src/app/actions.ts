@@ -1,7 +1,6 @@
 
 "use server";
 
-import { suggestFlashcards as suggestFlashcardsFlowFn, type SuggestFlashcardsInput, type SuggestFlashcardsOutput } from "@/ai/flows/suggest-flashcards-flow";
 import { translateText as translateTextFlowFn, type TranslateTextInput, type TranslateTextOutput } from "@/ai/flows/translate-text-flow";
 import { getLineWordDetails as getLineWordDetailsFlowFn, type LineWordDetailsInput, type LineWordDetailsOutput } from "@/ai/flows/get-line-word-details-flow";
 import { getWordDeepDive as getWordDeepDiveFlowFn, type WordDeepDiveInput, type WordDeepDiveOutput } from "@/ai/flows/get-word-deep-dive-flow";
@@ -17,7 +16,6 @@ import { Resend } from 'resend';
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
 
 // Cached flow wrappers
-const cachedSuggestFlashcards = withCache('suggestFlashcards', CACHE_TTL.flashcardSuggestions, suggestFlashcardsFlowFn);
 const cachedTranslateText = withCache('translateText', CACHE_TTL.translation, translateTextFlowFn);
 const cachedLineWordDetails = withCache('lineWordDetails', CACHE_TTL.wordDetails, getLineWordDetailsFlowFn);
 const cachedWordDeepDive = withCache('wordDeepDive', CACHE_TTL.deepDive, getWordDeepDiveFlowFn);
@@ -79,16 +77,6 @@ export async function submitFeedback(data: FeedbackData): Promise<{ success: boo
     }
 }
 
-
-export async function getSuggestedFlashcards(input: SuggestFlashcardsInput): Promise<SuggestFlashcardsOutput | { error: string }> {
-  try {
-    const result = await cachedSuggestFlashcards(input);
-    return result;
-  } catch (error) {
-    console.error("Error fetching suggested flashcards:", error);
-    return { error: aiErrorMessage(error) };
-  }
-}
 
 export async function getLineWordDetails(input: LineWordDetailsInput): Promise<LineWordDetailsOutput | { error: string }> {
     try {

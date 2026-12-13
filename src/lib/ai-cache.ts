@@ -85,7 +85,6 @@ export const CACHE_TTL = {
   deepDive: 5 * 24 * 60 * 60 * 1000,
   grammarPatterns: 5 * 24 * 60 * 60 * 1000,
   songAnalysis: 7 * 24 * 60 * 60 * 1000,
-  flashcardSuggestions: 3 * 24 * 60 * 60 * 1000,
   vocabularyTriage: 3 * 24 * 60 * 60 * 1000,
 };
 

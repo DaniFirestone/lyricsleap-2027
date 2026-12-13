@@ -21,10 +21,6 @@ import {
   WordDeepDiveOutputSchema,
 } from '@/ai/flows/get-word-deep-dive-flow';
 import {
-  SuggestFlashcardsInputSchema,
-  SuggestFlashcardsOutputSchema,
-} from '@/ai/flows/suggest-flashcards-flow';
-import {
   VocabularyTriageInputSchema,
   VocabularyTriageOutputSchema,
 } from '@/ai/flows/vocabulary-triage-flow';
@@ -219,48 +215,6 @@ describe('WordDeepDiveOutputSchema', () => {
       antonyms: ['horrible'],
       usageExamples: ['¡Qué chévere! (How cool!)'],
       analysis: 'Common in Caribbean Spanish',
-    }).success).toBe(true);
-  });
-});
-
-// ─── suggest-flashcards-flow ──────────────────────────────────────────────────
-
-describe('SuggestFlashcardsInputSchema', () => {
-  it('accepts required fields', () => {
-    expect(SuggestFlashcardsInputSchema.safeParse({
-      text: 'La cumbia es un género musical',
-      language: 'Spanish',
-    }).success).toBe(true);
-  });
-
-  it('accepts optional count and proficiencyLevel', () => {
-    expect(SuggestFlashcardsInputSchema.safeParse({
-      text: 'La cumbia es un género musical',
-      language: 'Spanish',
-      count: 5,
-      proficiencyLevel: 'beginner',
-    }).success).toBe(true);
-  });
-});
-
-describe('SuggestFlashcardsOutputSchema', () => {
-  it('accepts an empty suggestions array', () => {
-    expect(SuggestFlashcardsOutputSchema.safeParse({ suggestions: [] }).success).toBe(true);
-  });
-
-  it('accepts suggestions with optional usageExamples', () => {
-    expect(SuggestFlashcardsOutputSchema.safeParse({
-      suggestions: [{
-        term: 'cumbia',
-        explanation: 'A genre of Latin music',
-        usageExamples: ['La cumbia es bailable. (Cumbia is danceable.)'],
-      }],
-    }).success).toBe(true);
-  });
-
-  it('accepts suggestions without usageExamples', () => {
-    expect(SuggestFlashcardsOutputSchema.safeParse({
-      suggestions: [{ term: 'cumbia', explanation: 'A genre of Latin music' }],
     }).success).toBe(true);
   });
 });
