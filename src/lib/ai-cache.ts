@@ -51,7 +51,24 @@ const adminBackend: CacheBackend = {
   },
 };
 
-let backend: CacheBackend = adminBackend;
+/** In-process only: used locally when no Google credentials are available. */
+const noopBackend: CacheBackend = {
+  async get() { return null; },
+  async set() {},
+  async addAudit() {},
+};
+
+/**
+ * Firestore is used when running on Google Cloud (App Hosting sets K_SERVICE)
+ * or when credentials/emulator are configured. Otherwise local dev would wait
+ * on a credentials lookup for every call and spam errors, so the L1 memory
+ * cache is used alone.
+ */
+const hasFirestoreAccess = Boolean(
+  process.env.K_SERVICE || process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.FIRESTORE_EMULATOR_HOST,
+);
+
+let backend: CacheBackend = hasFirestoreAccess ? adminBackend : noopBackend;
 
 export function setCacheBackend(b: CacheBackend): void {
   backend = b;

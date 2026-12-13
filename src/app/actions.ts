@@ -12,11 +12,11 @@ import { detectAndTranslateMultilingual, type DetectAndTranslateMultilingualInpu
 import { detectGrammarPatterns as detectGrammarPatternsFlowFn, type GrammarPatternsInput, type GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
 import { generateExamples as generateExamplesFlowFn, type GenerateExamplesInput, type GenerateExamplesOutput } from "@/ai/flows/generate-examples-flow";
 import { vocabularyTriage as vocabularyTriageFlowFn, type VocabularyTriageInput, type VocabularyTriageOutput } from "@/ai/flows/vocabulary-triage-flow";
+import { aiErrorMessage } from "@/ai/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Resend } from 'resend';
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
-import { friendlyAIError } from "@/lib/errors";
 
 // Cached flow wrappers
 const cachedCulturalContext = withCache('culturalContext', CACHE_TTL.culturalContext, culturalContextExplanation);
@@ -87,7 +87,7 @@ export async function getCulturalContext(input: CulturalContextExplanationInput)
     return result;
   } catch (error) {
     console.error("Error fetching cultural context:", error);
-    return { error: friendlyAIError(error, 'cultural explanation') };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -97,7 +97,7 @@ export async function getSuggestedFlashcards(input: SuggestFlashcardsInput): Pro
     return result;
   } catch (error) {
     console.error("Error fetching suggested flashcards:", error);
-    return { error: friendlyAIError(error, 'flashcard suggestions') };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -107,7 +107,7 @@ export async function getLineWordDetails(input: LineWordDetailsInput): Promise<L
       return result;
     } catch (error) {
       console.error("Error fetching line word details:", error);
-      return { error: friendlyAIError(error, 'word details') };
+      return { error: aiErrorMessage(error) };
     }
 }
 
@@ -117,7 +117,7 @@ export async function getFullTranslation(input: TranslateTextInput): Promise<Tra
     return result;
   } catch (error) {
     console.error("Error fetching full translation:", error);
-    return { error: friendlyAIError(error, 'translation') };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -127,7 +127,7 @@ export async function getVocabulary(input: ExtractVocabularyInput): Promise<Extr
     return result;
   } catch (error) {
     console.error("Error extracting vocabulary:", error);
-    return { error: friendlyAIError(error, 'vocabulary list') };
+    return { error: aiErrorMessage(error) };
   }
 }
 
@@ -137,7 +137,7 @@ export async function getFlashcardDetails(input: FlashcardDetailsInput): Promise
         return result;
     } catch (error) {
         console.error("Error enriching flashcard:", error);
-        return { error: friendlyAIError(error, 'flashcard details') };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -147,7 +147,7 @@ export async function getWordDeepDive(input: WordDeepDiveInput): Promise<WordDee
         return result;
     } catch (error) {
         console.error("Error fetching word deep dive:", error);
-        return { error: friendlyAIError(error, 'word deep dive') };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -157,7 +157,7 @@ export async function getMultilingualTranslation(input: DetectAndTranslateMultil
         return result;
     } catch (error) {
         console.error("Error detecting and translating multilingual content:", error);
-        return { error: friendlyAIError(error, 'translation') };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -167,7 +167,7 @@ export async function getGrammarPatterns(input: GrammarPatternsInput): Promise<G
         return result;
     } catch (error) {
         console.error("Error detecting grammar patterns:", error);
-        return { error: friendlyAIError(error, 'grammar patterns') };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -177,7 +177,7 @@ export async function generateWordExamples(input: GenerateExamplesInput): Promis
         return result;
     } catch (error) {
         console.error("Error generating examples:", error);
-        return { error: friendlyAIError(error, 'examples') };
+        return { error: aiErrorMessage(error) };
     }
 }
 
@@ -187,6 +187,6 @@ export async function getVocabularyTriage(input: VocabularyTriageInput): Promise
         return result;
     } catch (error) {
         console.error("Error in vocabulary triage:", error);
-        return { error: friendlyAIError(error, 'vocabulary list') };
+        return { error: aiErrorMessage(error) };
     }
 }

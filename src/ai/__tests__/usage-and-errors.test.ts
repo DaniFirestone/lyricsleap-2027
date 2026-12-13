@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { trackUsage, recordUsage, estimateCostUsd } from '@/ai/usage';
-import { friendlyAIError, AIRefusalError, AITruncatedError } from '@/lib/errors';
+import Anthropic from '@anthropic-ai/sdk';
+import { AIError, aiErrorMessage, mapApiError } from '@/ai/client';
 
 const zeroTokens = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -46,25 +47,24 @@ describe('trackUsage', () => {
   });
 });
 
-describe('friendlyAIError', () => {
-  const withStatus = (status: number, name = 'APIError') => Object.assign(new Error('raw body {"type":"error"}'), { status, name });
+describe('AI error messages', () => {
+  const apiError = (status: number) =>
+    Anthropic.APIError.generate(status, { type: 'error', error: { type: 'x', message: 'raw body' } }, 'raw body', new Headers());
 
   it('never leaks raw API error text', () => {
     for (const s of [400, 401, 429, 500, 529]) {
-      expect(friendlyAIError(withStatus(s), 'translation')).not.toContain('raw body');
+      expect(aiErrorMessage(mapApiError(apiError(s)))).not.toContain('raw body');
     }
   });
-  it('maps rate limits and overload to a busy message', () => {
-    expect(friendlyAIError(withStatus(429, 'RateLimitError'), 'translation')).toMatch(/busy/);
-    expect(friendlyAIError(withStatus(529), 'translation')).toMatch(/busy/);
+  it('maps statuses to error kinds', () => {
+    expect(mapApiError(apiError(429)).kind).toBe('rate_limited');
+    expect(mapApiError(apiError(529)).kind).toBe('overloaded');
+    expect(mapApiError(apiError(500)).kind).toBe('overloaded');
+    expect(mapApiError(apiError(401)).kind).toBe('auth');
+    expect(mapApiError(apiError(400)).kind).toBe('bad_request');
   });
-  it('maps refusals, truncation, auth, network and server errors', () => {
-    expect(friendlyAIError(new AIRefusalError(), 'cultural explanation')).toMatch(/couldn't explain/);
-    expect(friendlyAIError(new AITruncatedError(2048), 'translation')).toMatch(/too long/);
-    expect(friendlyAIError(withStatus(401), 'translation')).toMatch(/isn't set up/);
-    const timeout = Object.assign(new Error('timed out'), { name: 'APIConnectionTimeoutError' });
-    expect(friendlyAIError(timeout, 'translation')).toMatch(/Couldn't reach/);
-    expect(friendlyAIError(withStatus(503), 'translation')).toMatch(/hiccup/);
-    expect(friendlyAIError(new Error('zod'), 'translation')).toBe('Something went wrong loading the translation. Try again.');
+  it('uses a generic message for non-AI errors', () => {
+    expect(aiErrorMessage(new Error('zod details'))).toBe('Something went wrong. Please try again.');
+    expect(aiErrorMessage(new AIError('refused', 'x'))).toMatch(/couldn't help/);
   });
 });

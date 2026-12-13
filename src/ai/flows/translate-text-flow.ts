@@ -15,17 +15,41 @@ export const TranslateTextOutputSchema = z.object({
 });
 export type TranslateTextOutput = z.infer<typeof TranslateTextOutputSchema>;
 
+const CHUNK_SIZE = 12;
+
+async function translateChunk(chunk: string[], input: TranslateTextInput): Promise<string[]> {
+  const result = await callClaude(
+    TRANSLATOR_PERSONA,
+    `Translate each numbered line from ${input.sourceLanguage} to ${input.targetLanguage}.
+Return exactly ${chunk.length} strings, one per numbered line, in order. Do not repeat the original text.
+
+${chunk.map((line, i) => `${i + 1}. ${line}`).join('\n')}`,
+    TranslateTextOutputSchema,
+    { tier: 'fast', maxTokens: 1500 },
+  );
+  return result.translatedLines;
+}
+
+/**
+ * Translates line by line. Blank and repeated lines (choruses) are sent once,
+ * and lines go in small chunks run in parallel, so one blocked or failed
+ * chunk leaves only those lines empty instead of failing the whole song.
+ */
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
   const lines = input.lines ?? (input.text ? [input.text] : []);
-  return callClaude(
-    TRANSLATOR_PERSONA,
-    `Translate the following lines from ${input.sourceLanguage} to ${input.targetLanguage} on a line-by-line basis.
-The output must be an array of strings with the exact same number of elements as the input.
-Each string is the translation of the corresponding line. If an input line is empty or whitespace, the translated line must also be an empty string.
+  const unique = [...new Set(lines.map((l) => l.trim()).filter(Boolean))];
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += CHUNK_SIZE) chunks.push(unique.slice(i, i + CHUNK_SIZE));
 
-Input Lines (${input.sourceLanguage}):
-${lines.map((line, i) => `Line ${i}: ${line}`).join('\n')}`,
-    TranslateTextOutputSchema,
-    { tier: 'fast' },
-  );
+  const settled = await Promise.allSettled(chunks.map((c) => translateChunk(c, input)));
+  if (settled.length > 0 && settled.every((r) => r.status === 'rejected')) {
+    throw (settled[0] as PromiseRejectedResult).reason;
+  }
+
+  const byLine = new Map<string, string>();
+  settled.forEach((r, ci) => {
+    if (r.status !== 'fulfilled') return;
+    chunks[ci].forEach((src, i) => byLine.set(src, r.value[i] ?? ''));
+  });
+  return { translatedLines: lines.map((l) => byLine.get(l.trim()) ?? '') };
 }
