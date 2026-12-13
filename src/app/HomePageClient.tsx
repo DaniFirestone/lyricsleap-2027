@@ -11,8 +11,8 @@ import { SuggestedFlashcardsModal } from '@/components/lyricsleap/SuggestedFlash
 import { EditDetailsModal } from '@/components/lyricsleap/EditDetailsModal';
 import { VocabularyTriageModal } from '@/components/lyricsleap/VocabularyTriageModal';
 import { WordDeepDivePanel } from '@/components/lyricsleap/WordDeepDivePanel';
-import { getCulturalContext, getSuggestedFlashcards, getFullTranslation, getLineWordDetails, getMultilingualTranslation, getVocabularyTriage, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
-import { planSongAnalysis, chunkRequest } from '@/lib/song-analysis';
+import { getSuggestedFlashcards, getFullTranslation, getLineWordDetails, getMultilingualTranslation, getVocabularyTriage, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
+import { planSongAnalysis, chunkRequest, buildLineAnalysis, type LineAnalysis } from '@/lib/song-analysis';
 import { SongAnalysisRunner } from '@/lib/song-analysis-runner';
 import type { AIExplanation, ExplanationItem, Flashcard, WordDetails, ProficiencyLevel, WordDeepDive } from '@/types/lyricsleap';
 import { useToast } from "@/hooks/use-toast";
@@ -389,22 +389,6 @@ export default function HomePageClient() {
     }
   };
 
-  const progressiveResultsRef = useRef<{
-    lineText: string;
-    translation: string | null;
-    explanation: AIExplanation | null;
-    wordDetails: WordDetails[] | null;
-    completed: number;
-  } | null>(null);
-
-  const tryCacheProgressiveResults = useCallback(() => {
-    const r = progressiveResultsRef.current;
-    if (r && r.completed >= 3) {
-      setCachedAnalysis(r.lineText, currentLanguage, r.translation, r.explanation, r.wordDetails);
-      progressiveResultsRef.current = null;
-    }
-  }, [currentLanguage]);
-
   // Neighbors of a clicked line: make sure the song analysis covers them.
   // No per-line calls; the analysis (or its server cache) fills them in.
   const prefetchAdjacentLines = useCallback((currentIndex: number) => {
@@ -485,104 +469,33 @@ export default function HomePageClient() {
       // Not ready in time or failed: fall back to the per-line calls below.
     }
 
-    progressiveResultsRef.current = {
-      lineText,
-      translation: null,
-      explanation: null,
-      wordDetails: null,
-      completed: 0,
-    };
-
-    if (fullTranslationLines && fullTranslationLines[lineIndex]) {
-      const translation = fullTranslationLines[lineIndex];
-      setSelectedLineTranslation(translation);
-      setIsLoadingLineTranslation(false);
-      if (progressiveResultsRef.current?.lineText === lineText) {
-        progressiveResultsRef.current.translation = translation;
-        progressiveResultsRef.current.completed++;
-        tryCacheProgressiveResults();
-      }
-    } else {
-      getFullTranslation({ lines: [lineText], sourceLanguage: currentLanguage, targetLanguage: "English" })
-        .then((result) => {
-          if (selectionId !== activeSelectionIdRef.current) return;
-          if (!('error' in result)) {
-            const translation = result.translatedLines[0] || null;
-            setSelectedLineTranslation(translation);
-            analytics.aiCost('line_translation', 0.001, { line_count: 1 });
-            if (progressiveResultsRef.current?.lineText === lineText) {
-              progressiveResultsRef.current.translation = translation;
-            }
-          }
-        })
-        .finally(() => {
-          if (selectionId !== activeSelectionIdRef.current) return;
-          setIsLoadingLineTranslation(false);
-          if (progressiveResultsRef.current?.lineText === lineText) {
-            progressiveResultsRef.current.completed++;
-            tryCacheProgressiveResults();
-          }
-        });
+    // Fallback: analyze just this line, with the same flow as the song
+    // analysis so its answer matches the rest of the song.
+    const [chunk] = planSongAnalysis([lineText], currentLanguage);
+    const planned = chunk?.lines[0];
+    let analyzed: LineAnalysis | null = null;
+    let error: string | null = null;
+    if (planned) {
+      const res = await analyzeSongChunk(
+        chunkRequest(chunk, { language: currentLanguage, artist: contentArtist, proficiencyLevel, songText: lines.join('\n') }),
+      );
+      if ('error' in res) error = res.error;
+      else analyzed = buildLineAnalysis(planned, res.lines.find(l => l.lineNumber === planned.lineNumber), currentLanguage, { allowPartial: true });
     }
-
-    getCulturalContext({ text: lineText, language: currentLanguage, artist: contentArtist, proficiencyLevel })
-      .then((result) => {
-        if (selectionId !== activeSelectionIdRef.current) return;
-        if ('error' in result) {
-          setAiError(`Cultural context: ${result.error}`);
-        } else {
-          setAiExplanation(result);
-          analytics.aiCost('cultural_context', 0.002, { line_length: lineText.length });
-          if (progressiveResultsRef.current?.lineText === lineText) {
-            progressiveResultsRef.current.explanation = result;
-          }
-        }
-      })
-      .catch((error) => {
-        if (selectionId !== activeSelectionIdRef.current) return;
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        setAiError(errorMessage);
-        toast({ title: "Cultural Context Error", description: errorMessage, variant: "destructive" });
-      })
-      .finally(() => {
-        if (selectionId !== activeSelectionIdRef.current) return;
-        setIsLoadingExplanation(false);
-        if (progressiveResultsRef.current?.lineText === lineText) {
-          progressiveResultsRef.current.completed++;
-          tryCacheProgressiveResults();
-        }
-      });
-
-    getLineWordDetails({ terms: wordsInLine, language: currentLanguage, context: lineText })
-      .then((result) => {
-        if (selectionId !== activeSelectionIdRef.current) return;
-        if ('error' in result) {
-          setLineWordDetails(null);
-          toast({ title: "Word Detail Error", description: result.error, variant: "destructive" });
-        } else {
-          const details = result.details.filter((d): d is WordDetails => d !== null);
-          setLineWordDetails(details);
-          recordFastFillDetails(details);
-          analytics.aiCost('word_details', 0.003, { word_count: wordsInLine.length });
-          if (progressiveResultsRef.current?.lineText === lineText) {
-            progressiveResultsRef.current.wordDetails = details;
-          }
-        }
-      })
-      .catch((error) => {
-        if (selectionId !== activeSelectionIdRef.current) return;
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        toast({ title: "Word Details Error", description: errorMessage, variant: "destructive" });
-      })
-      .finally(() => {
-        if (selectionId !== activeSelectionIdRef.current) return;
-        setIsLoadingLineWordDetails(false);
-        if (progressiveResultsRef.current?.lineText === lineText) {
-          progressiveResultsRef.current.completed++;
-          tryCacheProgressiveResults();
-        }
-      });
-  }, [lines, currentLanguage, toast, fullTranslationLines, contentArtist, proficiencyLevel, tryCacheProgressiveResults, recordFastFillDetails]);
+    if (selectionId !== activeSelectionIdRef.current) return;
+    if (analyzed) {
+      setCachedAnalysis(lineText, currentLanguage, analyzed.translation, analyzed.explanation, analyzed.wordDetails);
+      recordFastFillDetails(analyzed.wordDetails);
+      setSelectedLineTranslation(analyzed.translation);
+      setAiExplanation(analyzed.explanation);
+      setLineWordDetails(analyzed.wordDetails);
+    } else {
+      setAiError(error ?? "Couldn't analyze this line. Try clicking it again.");
+    }
+    setIsLoadingExplanation(false);
+    setIsLoadingLineWordDetails(false);
+    setIsLoadingLineTranslation(false);
+  }, [lines, currentLanguage, contentArtist, proficiencyLevel, recordFastFillDetails]);
 
   // Hovered lines jump the song analysis queue. No per-line calls.
   const handleLineHover = useCallback((index: number) => {

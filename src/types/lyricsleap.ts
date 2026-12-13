@@ -1,4 +1,5 @@
-import type { CulturalContextExplanationOutput } from "@/ai/flows/cultural-context-explanation";
+import type { z } from "zod";
+import type { CulturalNoteSchema } from "@/ai/flows/analyze-song-chunk-flow";
 import type { LineWordDetailsOutput } from "@/ai/flows/get-line-word-details-flow";
 import type { WordDeepDiveOutput } from "@/ai/flows/get-word-deep-dive-flow";
 import type { GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
@@ -20,7 +21,8 @@ export interface ExplanationItem {
   usageExamples?: string[];
 }
 
-export type AIExplanation = CulturalContextExplanationOutput;
+/** Cultural notes for one line (slang, idioms, references), from the song analysis. */
+export type AIExplanation = { explanations: z.infer<typeof CulturalNoteSchema>[] };
 
 // This is the type for a single word's details, which comes from the LineWordDetails flow
 export type WordDetails = NonNullable<LineWordDetailsOutput['details'][0]>;

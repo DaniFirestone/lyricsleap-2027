@@ -17,10 +17,6 @@ import {
   GenerateExamplesOutputSchema,
 } from '@/ai/flows/generate-examples-flow';
 import {
-  CulturalContextExplanationInputSchema,
-  CulturalContextExplanationOutputSchema,
-} from '@/ai/flows/cultural-context-explanation';
-import {
   WordDeepDiveInputSchema,
   WordDeepDiveOutputSchema,
 } from '@/ai/flows/get-word-deep-dive-flow';
@@ -181,46 +177,6 @@ describe('GenerateExamplesOutputSchema', () => {
   it('accepts a list of example strings', () => {
     expect(GenerateExamplesOutputSchema.safeParse({
       examples: ['Corro cada mañana. (I run every morning.)'],
-    }).success).toBe(true);
-  });
-});
-
-// ─── cultural-context-explanation ────────────────────────────────────────────
-
-describe('CulturalContextExplanationInputSchema', () => {
-  it('accepts required fields only', () => {
-    expect(CulturalContextExplanationInputSchema.safeParse({
-      text: 'Perreo intenso en la disco',
-      language: 'Spanish',
-    }).success).toBe(true);
-  });
-
-  it('accepts all optional metadata fields', () => {
-    expect(CulturalContextExplanationInputSchema.safeParse({
-      text: 'Perreo intenso en la disco',
-      language: 'Spanish',
-      region: 'Puerto Rico',
-      artist: 'Bad Bunny',
-      genre: 'reggaeton',
-      proficiencyLevel: 'beginner',
-    }).success).toBe(true);
-  });
-});
-
-describe('CulturalContextExplanationOutputSchema', () => {
-  it('accepts an empty explanations array', () => {
-    expect(CulturalContextExplanationOutputSchema.safeParse({
-      explanations: [],
-    }).success).toBe(true);
-  });
-
-  it('accepts explanations with usage examples', () => {
-    expect(CulturalContextExplanationOutputSchema.safeParse({
-      explanations: [{
-        term: 'perreo',
-        explanation: 'A style of reggaeton dancing',
-        usageExamples: ['Vamos a perrear. (Let\'s dance.)'],
-      }],
     }).success).toBe(true);
   });
 });
