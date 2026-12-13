@@ -50,6 +50,7 @@ import {
   SAMPLE_SONG_BAILE,
 } from '@/data/sample-songs';
 import { cn, eqIgnoreCase } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { isMultilingual } from '@/lib/language-utils';
 import { hasMultipleMeanings } from '@/lib/spanish-multi-meaning-words';
 import dynamic from 'next/dynamic';
@@ -1075,12 +1076,26 @@ export default function HomePageClient() {
     });
   };
 
+  const isSampleSong = !!getSampleSongSlugByLyrics(originalText);
+
+  // Below xl the insights panel is under the lyrics; track whether it's on screen
+  // so the bottom bar only shows while it isn't.
+  const insightsRef = useRef<HTMLDivElement>(null);
+  const [insightsInView, setInsightsInView] = useState(false);
+  useEffect(() => {
+    const el = insightsRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setInsightsInView(entry.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [showLearnReviewSections, isLyricsExpanded]);
+
   const handleToggleLyricsExpanded = () => {
     setIsLyricsExpanded(prev => !prev);
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-background relative overflow-hidden">
+    <div className="flex flex-col min-h-screen bg-background relative overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-lg focus:shadow-lg"
@@ -1105,7 +1120,7 @@ export default function HomePageClient() {
         
         {showLearnReviewSections ? (
            <>
-            <div className={cn("flex flex-col min-h-0", isLyricsExpanded ? "lg:col-span-12" : "xl:col-span-5")}>
+            <div className={cn("flex flex-col min-w-0", isLyricsExpanded ? "xl:col-span-12" : "xl:col-span-7")}>
               <InteractiveTextView
                 lines={lines}
                 selectedLineIndex={selectedLineIndex}
@@ -1117,7 +1132,7 @@ export default function HomePageClient() {
                 title={contentTitle}
                 artist={contentArtist}
                 languages={contentLanguages}
-                onEditDetails={() => setShowEditDetailsModal(true)}
+                onEditDetails={isSampleSong ? undefined : () => setShowEditDetailsModal(true)}
                 showInlineTranslations={showInlineTranslations}
                 onToggleInlineTranslations={handleToggleInlineTranslations}
                 translatedLines={fullTranslationLines}
@@ -1143,7 +1158,11 @@ export default function HomePageClient() {
             
             {!isLyricsExpanded && (
               <>
-                <div className="xl:col-span-4 flex flex-col gap-6 mt-6 xl:mt-0">
+                {/* Insights stay in view while the lyrics scroll with the page. */}
+                <div
+                  ref={insightsRef}
+                  className="xl:col-span-5 flex flex-col gap-6 mt-6 xl:mt-0 xl:sticky xl:top-4 xl:self-start xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto scroll-mt-4 [&>*]:shrink-0"
+                >
                   <ExplanationPanel
                     selectedLineText={selectedLineIndex !== null ? lines[selectedLineIndex] : null}
                     lineTranslation={selectedLineTranslation}
@@ -1180,14 +1199,6 @@ export default function HomePageClient() {
                   />
                 </div>
 
-                <div className="xl:col-span-3 mt-6 xl:mt-0">
-                  <WordDeepDivePanel
-                    word={activeDeepDiveWord}
-                    data={deepDiveData}
-                    isLoading={isLoadingDeepDive}
-                    onClose={() => setActiveDeepDiveWord(null)}
-                  />
-                </div>
               </>
             )}
           </>
@@ -1222,6 +1233,35 @@ export default function HomePageClient() {
         )}
 
       </main>
+      {showLearnReviewSections && (
+        <WordDeepDivePanel
+          word={activeDeepDiveWord}
+          data={deepDiveData}
+          isLoading={isLoadingDeepDive}
+          onClose={() => setActiveDeepDiveWord(null)}
+        />
+      )}
+
+      {/* Phones and tablets: the insights panel sits below the lyrics, so show the
+          tapped line's translation right here with a jump to the full notes. */}
+      {showLearnReviewSections && !isLyricsExpanded && selectedLineIndex !== null && lines[selectedLineIndex]?.trim() && !insightsInView && (
+        <div className="xl:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="container mx-auto flex items-center gap-3">
+            <p className="flex-1 min-w-0 text-sm text-primary/90 italic truncate">
+              {selectedLineTranslation ?? (isLoadingLineTranslation ? 'Translating…' : lines[selectedLineIndex])}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => insightsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              Line notes
+            </Button>
+          </div>
+        </div>
+      )}
+
       <footer className="text-center p-6 border-t border-border/50 backdrop-blur-sm text-sm text-muted-foreground mt-auto">
         <div className="flex items-center justify-center gap-4">
           {isClient && <span>LyricsLeap &copy; {year}</span>}

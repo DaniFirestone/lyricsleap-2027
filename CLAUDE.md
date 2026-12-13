@@ -55,6 +55,8 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - *Modals/panels*: `VocabularyTriageModal`, `WordDeepDivePanel`
 - *Chrome / misc*: `ContentUploader`, `AboutPageClient`, `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`
 
+Reading layout: lyrics flow with the page (no inner scroll box); at xl the insights + deck column is sticky beside them. `WordDeepDivePanel` is a right-side Sheet that opens only for "More details". Below xl, a bottom bar shows the tapped line's translation with a jump to the notes. Sample songs hide the title/artist edit pencil.
+
 Word details live in one place: the popover on the word in the lyrics. Word-by-Word chips only select the word (they open that popover). Add-to-flashcards buttons show "In your flashcards" (click again to remove) instead of a toast; keep toasts for errors and batch results.
 
 ### `src/components/ui/` — generic Radix-based primitives (button, card, dialog, popover, badge, etc.)
