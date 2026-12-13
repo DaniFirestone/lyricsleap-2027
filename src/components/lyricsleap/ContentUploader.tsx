@@ -9,7 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Music, Disc3, ArrowLeft } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LUX_ALBUM_SONGS, SAMPLE_SONGS_BY_LANGUAGE } from '@/data/sample-songs';
+import { LUX_ALBUM_SONGS } from '@/data/sample-songs';
+import { SAMPLE_SONGS_BY_LANGUAGE } from '@/lib/sample-song-slugs';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/contexts/ThemeContext';
 

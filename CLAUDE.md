@@ -55,7 +55,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - *Modals/panels*: `VocabularyTriageModal`, `WordDeepDivePanel`
 - *Chrome / misc*: `ContentUploader`, `AboutPageClient`, `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`
 
-Start screen (`ContentUploader`): song grid first with language chips for languages that have samples (`SAMPLE_SONGS_BY_LANGUAGE` in `src/data/sample-songs.ts`), LUX as an album card, then one paste box with its own language picker and a small .txt upload link.
+Start screen (`ContentUploader`): song grid first with language chips for languages that have samples (`SAMPLE_SONGS_BY_LANGUAGE`, derived from the slug list), LUX as an album card, then one paste box with its own language picker and a small .txt upload link.
 
 Reading layout: lyrics flow with the page (no inner scroll box); at xl the insights + deck column is sticky beside them. `WordDeepDivePanel` is a right-side Sheet that opens only for "More details". Below xl, a bottom bar shows the tapped line's translation with a jump to the notes. Sample songs hide the title/artist edit pencil.
 
@@ -63,7 +63,11 @@ Word details live in one place: the popover on the word in the lyrics. Word-by-W
 
 ### `src/components/ui/` — generic Radix-based primitives (button, card, dialog, popover, badge, etc.)
 
+### `src/hooks/`
+- `use-flashcard-deck.ts` — the deck and the Build my deck sorter (cards, add/remove, sorter word list, print). `HomePageClient` calls it and passes the results down.
+
 ### `src/lib/`
+- `sample-song-slugs.ts` — **the one sample-song list** (slug → song from `src/data/sample-songs.ts`). Share links, the start screen, prewarm and the eval read it; add a new sample song here.
 - `song-tokenize.ts` — `normalizeText`, `splitLines`, `splitWords`, `segmentLine`, `wordKey`, `uniqueLines`. **Single source for line/word splitting**; the reading view and AI calls must agree on word indexes.
 - `song-analysis.ts` / `song-analysis-runner.ts` — plan analysis chunks (repeated lines once, Spanish function words from `spanish-function-words.ts`), run them in the background with click-to-prioritize, and write each line into the session line cache.
 - `ai-cache.ts` — `withCache(name, ttl, fn)`: in-memory + Firestore `ai_cache` (shared by all users), audit log in `ai_audit_logs`. Skips Firestore locally when no Google credentials are set.

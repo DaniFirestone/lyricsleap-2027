@@ -1,3 +1,7 @@
+/**
+ * The one list of sample songs: slug → song. The share links, the start
+ * screen, prewarm and the eval all read from here.
+ */
 import {
   SAMPLE_SONG_NUEVAYOL,
   SAMPLE_SONG_TITI,
@@ -43,6 +47,18 @@ export const SAMPLE_SONGS_BY_SLUG: Record<string, SampleSongRecord> = {
 const SLUG_BY_LYRICS: Map<string, string> = new Map(
   Object.entries(SAMPLE_SONGS_BY_SLUG).map(([slug, song]) => [song.lyrics, slug]),
 );
+
+/** Sample songs grouped by language, in slug order (the start screen's order). */
+export const SAMPLE_SONGS_BY_LANGUAGE: Record<string, SampleSongRecord[]> = Object.values(SAMPLE_SONGS_BY_SLUG)
+  .reduce<Record<string, SampleSongRecord[]>>((acc, song) => {
+    (acc[song.language] ??= []).push(song);
+    return acc;
+  }, {});
+
+export function getSampleSongByLyrics(lyrics: string): SampleSongRecord | null {
+  const slug = SLUG_BY_LYRICS.get(lyrics);
+  return slug ? SAMPLE_SONGS_BY_SLUG[slug] : null;
+}
 
 export function getSampleSongSlugByLyrics(lyrics: string): string | null {
   return SLUG_BY_LYRICS.get(lyrics) ?? null;
