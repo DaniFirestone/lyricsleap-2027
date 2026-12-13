@@ -55,6 +55,8 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - *Modals/panels*: `VocabularyTriageModal`, `WordDeepDivePanel`
 - *Chrome / misc*: `ContentUploader`, `AboutPageClient`, `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`
 
+Start screen (`ContentUploader`): song grid first with language chips for languages that have samples (`SAMPLE_SONGS_BY_LANGUAGE` in `src/data/sample-songs.ts`), LUX as an album card, then one paste box with its own language picker and a small .txt upload link.
+
 Reading layout: lyrics flow with the page (no inner scroll box); at xl the insights + deck column is sticky beside them. `WordDeepDivePanel` is a right-side Sheet that opens only for "More details". Below xl, a bottom bar shows the tapped line's translation with a jump to the notes. Sample songs hide the title/artist edit pencil.
 
 Word details live in one place: the popover on the word in the lyrics. Word-by-Word chips only select the word (they open that popover). Add-to-flashcards buttons show "In your flashcards" (click again to remove) instead of a toast; keep toasts for errors and batch results.

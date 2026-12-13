@@ -23,7 +23,7 @@ import { SAMPLE_SONGS_BY_SLUG, getSampleSongSlugByLyrics } from '@/lib/sample-so
 import { normalizeText, splitLines, splitWords } from '@/lib/song-tokenize';
 import { analytics } from '@/lib/analytics';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Terminal, BookOpen } from "lucide-react";
+import { Terminal } from "lucide-react";
 import { useTheme } from '@/contexts/ThemeContext';
 import { usePreferences } from '@/contexts/PreferencesContext';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -1204,7 +1204,7 @@ export default function HomePageClient() {
           </>
         ) : (
           <div className="w-full lg:col-span-12 flex flex-col justify-start pt-8 flex-grow">
-            <div className="max-w-xl mx-auto w-full">
+            <div className="max-w-2xl mx-auto w-full">
               <ContentUploader 
                 onContentSubmit={handleContentSubmit}
                 onLoadSampleSong={handleLoadSampleSong}
@@ -1220,15 +1220,6 @@ export default function HomePageClient() {
               )}
             </div>
             
-            <div className="flex-grow flex items-center justify-center">
-              <div className="text-center">
-                <BookOpen className="mx-auto h-12 w-12 text-muted-foreground" />
-                <h2 className="mt-4 text-2xl font-semibold font-headline">Ready to start?</h2>
-                <p className="mt-2 text-muted-foreground">
-                  Select a sample song or bring your own content.
-                </p>
-              </div>
-            </div>
           </div>
         )}
 
