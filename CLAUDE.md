@@ -49,11 +49,13 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
   - *Translation*: `translate-text-flow`, `detect-and-translate-multilingual-flow`, `generate-examples-flow`
   - *Vocabulary*: `suggest-flashcards-flow`, `extract-vocabulary-flow`, `vocabulary-triage-flow`
 
-### `src/components/lyricsleap/` — 18 feature components
+### `src/components/lyricsleap/` — 13 feature components
 - *Core reading view*: `InteractiveTextView`, `ExplanationPanel`, `Header`
 - *Flashcards*: `FlashcardDeck`, `SuggestedFlashcardsModal`, `EditDetailsModal`
-- *Modals/panels*: `VocabularyTriageModal`, `WordDeepDiveModal`, `WordDeepDivePanel`, `FullTranslationModal`
-- *Chrome / misc*: `ContentUploader`, `AboutPageClient`, `ThemeToggle`, `GuidedTour`, `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`, `RotateDevicePrompt`
+- *Modals/panels*: `VocabularyTriageModal`, `WordDeepDivePanel`
+- *Chrome / misc*: `ContentUploader`, `AboutPageClient`, `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`
+
+Word details live in one place: the popover on the word in the lyrics. Word-by-Word chips only select the word (they open that popover). Add-to-flashcards buttons show "In your flashcards" (click again to remove) instead of a toast; keep toasts for errors and batch results.
 
 ### `src/components/ui/` — generic Radix-based primitives (button, card, dialog, popover, badge, etc.)
 
@@ -71,7 +73,7 @@ Types for flashcards, AI explanation outputs, word details, proficiency levels.
 ## Key Features
 
 1. **Content flow** — user pastes/selects → split into lines → `InteractiveTextView` renders clickable lines + words → selecting a line fires parallel AI calls for translation, cultural context, and word details.
-2. **Word popovers** — click a word badge to see translation, POS (via `posLabel`), conjugation + person (via `conjugationPhrase`), `standardForm` for slang (e.g. `llegao → llegado`), `rootWord` for non-matching lemmas. Polysemous Spanish words get an orange-highlighted translation.
+2. **Word popovers** — click a word in the lyrics (or its Word-by-Word chip) to see translation, POS (via `posLabel`), conjugation + person (via `conjugationPhrase`), `standardForm` for slang (e.g. `llegao → llegado`), `rootWord` for non-matching lemmas. Polysemous Spanish words get an orange-highlighted translation.
 3. **Flashcards** — three creation paths: manual add from cultural-context terms, AI-suggested set, and vocabulary triage (mark known/unknown, convert unknown to flashcards).
 4. **Proficiency levels** — user-selectable level is passed into flows that support it, so explanations are pitched appropriately.
 5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a click ahead of the analysis waits briefly, then falls back to the per-line calls. Server actions cache in Firestore.

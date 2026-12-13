@@ -1,13 +1,12 @@
 "use client";
 
-import { WordDeepDive, WordDetails } from "@/types/lyricsleap";
+import { WordDeepDive } from "@/types/lyricsleap";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { X, Info, HelpCircle, BookOpen } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, eqIgnoreCase } from "@/lib/utils";
 
 const WordDeepDiveSkeleton = () => (
   <div className="space-y-8 pb-10">
@@ -29,8 +28,6 @@ interface WordDeepDivePanelProps {
   data: WordDeepDive | null;
   isLoading: boolean;
   onClose: () => void;
-  lineWords?: WordDetails[] | null;
-  onWordSelect?: (word: string) => void;
 }
 
 export function WordDeepDivePanel({
@@ -38,8 +35,6 @@ export function WordDeepDivePanel({
   data,
   isLoading,
   onClose,
-  lineWords,
-  onWordSelect
 }: WordDeepDivePanelProps) {
   if (!word && !isLoading) return null;
 
@@ -53,28 +48,6 @@ export function WordDeepDivePanel({
       </CardHeader>
       
       <CardContent className="flex-grow flex flex-col min-h-0 pt-6">
-        {/* Quick word switcher (Horizontal list from your image) */}
-        {lineWords && lineWords.length > 0 && (
-          <div className="mb-6">
-            <h4 className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-3">Line Vocabulary</h4>
-            <div className="flex flex-wrap gap-2">
-              {lineWords.map((w, i) => (
-                <Badge
-                  key={i}
-                  variant="outline"
-                  className={cn(
-                    "px-3 py-1.5 cursor-pointer hover:bg-accent/5 transition-colors",
-                    eqIgnoreCase(word, w.word) ? "bg-accent/10 border-accent/50 text-accent font-bold" : "text-muted-foreground border-border/40"
-                  )}
-                  onClick={() => onWordSelect?.(w.word)}
-                >
-                  {w.word} · <span className="opacity-70 font-normal">{w.translation}</span>
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-
         <ScrollArea className="flex-grow pr-4">
           {isLoading ? (
             <WordDeepDiveSkeleton />

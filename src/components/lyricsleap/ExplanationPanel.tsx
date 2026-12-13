@@ -5,10 +5,9 @@ import type { AIExplanation, ExplanationItem, WordDetails, ProficiencyLevel } fr
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Lightbulb, Languages, PlusCircle, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { Loader2, Lightbulb, Languages, PlusCircle, ChevronDown, ChevronUp, Sparkles, Check } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppropriatenesBadge } from "./AppropriatenesBadge";
 import { getGrammarPatterns, generateWordExamples } from "@/app/actions";
@@ -23,7 +22,12 @@ interface ExplanationPanelProps {
   explanation: AIExplanation | null;
   isLoadingExplanation: boolean;
   onAddToFlashcards: (item: ExplanationItem) => void;
-  onAddToFlashcardsFromDetails: (details: WordDetails) => void;
+  /** Lowercased terms already in the deck. */
+  deckTerms: Set<string>;
+  onRemoveFromFlashcards: (term: string) => void;
+  /** Highlight Spanish words with other meanings (and show them in the word popover). */
+  revealPolysemy: boolean;
+  onToggleRevealPolysemy: () => void;
   selectedWord: { word: string; lineIndex: number; wordIndex: number } | null;
   lineWordDetails: WordDetails[] | null;
   isLoadingLineWordDetails: boolean;
@@ -43,17 +47,45 @@ const parseExample = (raw: string): ParsedExample => {
   return { original: raw.trim(), translation: null };
 };
 
+/** Add-to-deck button that turns into "In your deck" (click again to remove) instead of a toast. */
+export const DeckToggleButton = ({
+  inDeck,
+  onAdd,
+  onRemove,
+  className,
+}: {
+  inDeck: boolean,
+  onAdd: () => void,
+  onRemove: () => void,
+  className?: string,
+}) => (
+  <Button
+    onClick={(e) => { e.stopPropagation(); if (inDeck) { onRemove(); } else { onAdd(); } }}
+    size="sm"
+    variant="ghost"
+    aria-pressed={inDeck}
+    title={inDeck ? 'Click to remove from your flashcards' : undefined}
+    className={cn("justify-start font-semibold", inDeck && "text-primary", className)}
+  >
+    {inDeck
+      ? <><Check className="h-4 w-4 mr-2.5" /> In your flashcards</>
+      : <><PlusCircle className="h-4 w-4 mr-2.5" /> Add to Flashcards</>}
+  </Button>
+);
+
 export const WordDetailPopoverContent = ({
   wt,
-  isSelected,
   onAddToFlashcards,
+  inDeck,
+  onRemoveFromFlashcards,
   language,
   context,
   showAlternates = false,
 }: {
   wt: WordDetails,
-  isSelected?: boolean,
   onAddToFlashcards: (wt: WordDetails) => void,
+  inDeck: boolean,
+  onRemoveFromFlashcards: (term: string) => void,
   language?: string,
   context?: string,
   showAlternates?: boolean,
@@ -164,14 +196,12 @@ export const WordDetailPopoverContent = ({
     )}
 
     <div className="flex flex-col gap-2 pt-2 border-t border-border/40">
-      <Button
-        onClick={(e) => { e.stopPropagation(); onAddToFlashcards(wt); }}
-        size="sm"
-        variant="ghost"
-        className="justify-start h-9 px-2 hover:bg-accent/10 font-semibold"
-      >
-        <PlusCircle className="h-4 w-4 mr-2.5" /> Add to Flashcards
-      </Button>
+      <DeckToggleButton
+        inDeck={inDeck}
+        onAdd={() => onAddToFlashcards(wt)}
+        onRemove={() => onRemoveFromFlashcards(wt.word)}
+        className="h-9 px-2 hover:bg-accent/10"
+      />
       <TooltipProvider delayDuration={200}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -233,7 +263,10 @@ export function ExplanationPanel({
   explanation,
   isLoadingExplanation,
   onAddToFlashcards,
-  onAddToFlashcardsFromDetails,
+  deckTerms,
+  onRemoveFromFlashcards,
+  revealPolysemy,
+  onToggleRevealPolysemy,
   selectedWord,
   lineWordDetails,
   isLoadingLineWordDetails,
@@ -249,7 +282,6 @@ export function ExplanationPanel({
   const [grammarExpanded, setGrammarExpanded] = useState(false);
   const [wordDetailCollapsed, setWordDetailCollapsed] = useState(false);
   const [culturalContextCollapsed, setCulturalContextCollapsed] = useState(false);
-  const [revealPolysemy, setRevealPolysemy] = useState(false);
 
   useEffect(() => {
     setGrammarExpanded(false);
@@ -299,6 +331,11 @@ export function ExplanationPanel({
 
     fetchGrammar();
   }, [grammarExpanded, selectedLineText, language, proficiencyLevel, grammarCache, grammarFetchedForLine]);
+
+  // Chips open the word's popover in the lyrics, so each word's details live in one place.
+  const selectWord = (word: string) => {
+    document.dispatchEvent(new CustomEvent('wordBadgeClick', { detail: { word } }));
+  };
 
   const renderContent = () => {
     if (selectedLineText === null) {
@@ -352,7 +389,7 @@ export function ExplanationPanel({
                       <TooltipTrigger asChild>
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); setRevealPolysemy(v => !v); }}
+                          onClick={(e) => { e.stopPropagation(); onToggleRevealPolysemy(); }}
                           aria-pressed={revealPolysemy}
                           aria-label="Highlight words with alternate meanings"
                           className={cn(
@@ -388,41 +425,31 @@ export function ExplanationPanel({
                           hasMultipleMeanings(wt.word) &&
                           (wt.alternateMeanings?.length ?? 0) >= 1;
                         return (
-                          <Popover key={i}>
-                            <PopoverTrigger asChild>
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "px-3 py-2 cursor-pointer hover:bg-accent/5 transition-colors flex flex-col items-center gap-1",
-                                  isSelected ? "bg-accent/10 border-accent/50 text-accent font-bold" : "text-muted-foreground border-border/40"
-                                )}
-                                onClick={() => {
-                                  const event = new CustomEvent('wordBadgeClick', { detail: { word: wt.word, wordIndex: i } });
-                                  document.dispatchEvent(event);
-                                }}
-                              >
-                                <span className="font-bold text-sm">{wt.word}</span>
-                                <span className={cn(
-                                  "font-normal text-xs",
-                                  isPolysemousFlag
-                                    ? "text-orange-400 font-semibold opacity-100"
-                                    : "opacity-70"
-                                )}>
-                                  {wt.translation}
-                                </span>
-                              </Badge>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-64 p-4 border border-border/60 backdrop-blur-md" side="top" align="center">
-                              <WordDetailPopoverContent
-                                wt={wt}
-                                isSelected={isSelected}
-                                onAddToFlashcards={onAddToFlashcardsFromDetails}
-                                language={language}
-                                context={selectedLineText ?? undefined}
-                                showAlternates={isPolysemousFlag}
-                              />
-                            </PopoverContent>
-                          </Popover>
+                          <Badge
+                            key={i}
+                            variant="outline"
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={isSelected}
+                            className={cn(
+                              "px-3 py-2 cursor-pointer hover:bg-accent/5 transition-colors flex flex-col items-center gap-1",
+                              isSelected ? "bg-accent/10 border-accent/50 text-accent font-bold" : "text-muted-foreground border-border/40"
+                            )}
+                            onClick={() => selectWord(wt.word)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectWord(wt.word); }
+                            }}
+                          >
+                            <span className="font-bold text-sm">{wt.word}</span>
+                            <span className={cn(
+                              "font-normal text-xs",
+                              isPolysemousFlag
+                                ? "text-orange-400 font-semibold opacity-100"
+                                : "opacity-70"
+                            )}>
+                              {wt.translation}
+                            </span>
+                          </Badge>
                         );
                       })}
                     </div>
@@ -469,9 +496,12 @@ export function ExplanationPanel({
                                 ))}
                               </div>
                             )}
-                            <Button onClick={() => onAddToFlashcards(item)} variant="ghost" size="sm" className="h-8 text-xs px-3 hover:bg-primary/5 font-semibold">
-                              <PlusCircle className="h-4 w-4 mr-2" /> Add to Flashcards
-                            </Button>
+                            <DeckToggleButton
+                              inDeck={deckTerms.has(item.term.toLowerCase())}
+                              onAdd={() => onAddToFlashcards(item)}
+                              onRemove={() => onRemoveFromFlashcards(item.term)}
+                              className="h-8 text-xs px-3 hover:bg-primary/5"
+                            />
                           </AccordionContent>
                         </AccordionItem>
                       ))}

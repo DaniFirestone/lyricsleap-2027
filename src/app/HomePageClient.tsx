@@ -50,7 +50,6 @@ import {
   SAMPLE_SONG_BAILE,
 } from '@/data/sample-songs';
 import { cn, eqIgnoreCase } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { isMultilingual } from '@/lib/language-utils';
 import { hasMultipleMeanings } from '@/lib/spanish-multi-meaning-words';
 import dynamic from 'next/dynamic';
@@ -126,14 +125,14 @@ export default function HomePageClient() {
   // Proficiency level (subtle, backend-ready)
   const [proficiencyLevel, setProficiencyLevel] = useState<ProficiencyLevel | undefined>(undefined);
 
-  // For text processing state
-  const [isProcessingText, setIsLoadingProcessingText] = useState<boolean>(false);
-  
   // For restart confirmation
   const [showRestartConfirm, setShowRestartConfirm] = useState<boolean>(false);
 
   // For Full-Screen Lyrics View
   const [isLyricsExpanded, setIsLyricsExpanded] = useState(false);
+
+  // Word-by-Word "other meanings" highlight; the word popover follows it too.
+  const [revealPolysemy, setRevealPolysemy] = useState(false);
 
   // Refs for rate limiting and debounce
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -338,9 +337,6 @@ export default function HomePageClient() {
       }).start();
     }
 
-    setIsLoadingProcessingText(true);
-    await new Promise(resolve => setTimeout(resolve, 500));
-
     setOriginalText(text);
     setCurrentLanguage(language);
 
@@ -395,8 +391,6 @@ export default function HomePageClient() {
       })();
     }
 
-    setIsLoadingProcessingText(false);
-
     if (text.trim()) {
       const contentType = finalTitle && finalArtist ? 'sample' : (title ? 'upload' : 'paste');
       analytics.songLoaded(
@@ -405,11 +399,6 @@ export default function HomePageClient() {
         language,
         contentType
       );
-
-      toast({
-        title: "Content Processed!",
-        description: "Your text is now ready. Click a line to begin.",
-      });
     }
   };
 
@@ -770,11 +759,15 @@ export default function HomePageClient() {
   };
 
   useEffect(() => {
+    // A Word-by-Word chip opens the same popover as clicking the word in the lyrics.
+    // Chips list only the analyzed words, so find the word's position in the line itself.
     const handleWordBadgeClick = (e: Event) => {
-      const customEvent = e as CustomEvent<{ word: string; wordIndex: number }>;
-      if (selectedLineIndex !== null) {
-        handleWordSelect(selectedLineIndex, customEvent.detail.word, customEvent.detail.wordIndex);
-      }
+      const customEvent = e as CustomEvent<{ word: string }>;
+      if (selectedLineIndex === null) return;
+      const words = splitWords(lines[selectedLineIndex] ?? '');
+      const wordIndex = words.findIndex(w => eqIgnoreCase(w, customEvent.detail.word));
+      if (wordIndex === -1) return;
+      handleWordSelect(selectedLineIndex, words[wordIndex], wordIndex);
     };
 
     const handleWordDeepDiveEvent = (e: Event) => {
@@ -788,7 +781,7 @@ export default function HomePageClient() {
       document.removeEventListener('wordBadgeClick', handleWordBadgeClick);
       document.removeEventListener('wordDeepDive', handleWordDeepDiveEvent);
     };
-  }, [selectedLineIndex, handleWordSelect, handleDeepDive]);
+  }, [selectedLineIndex, lines, handleWordSelect, handleDeepDive]);
   
   const handleAddToFlashcards = (item: ExplanationItem) => {
     const newFlashcard: Flashcard = {
@@ -809,27 +802,8 @@ export default function HomePageClient() {
     });
 
     setFlashcards(prev => [...prev, newFlashcard]);
-    toast({ title: "Flashcard Added!", description: `"${item.term}" added to your deck.` });
   };
   
-  const handleAddToFlashcardsFromDetails = (details: WordDetails) => {
-      const newFlashcard: Flashcard = {
-        id: crypto.randomUUID(),
-        term: details.word,
-        translation: details.translation,
-        explanation: `Root: ${details.rootWord || details.word}`,
-        isEnriched: false,
-      };
-
-      if (flashcards.find(fc => eqIgnoreCase(fc.term, newFlashcard.term))) {
-        toast({ title: "Already Added", description: `"${newFlashcard.term}" is already in your flashcards.`});
-        return;
-      }
-
-      setFlashcards(prev => [...prev, newFlashcard]);
-      toast({ title: "Flashcard Added!", description: `"${newFlashcard.term}" added to your deck.` });
-  };
-
   const handleQuickAddToFlashcards = async (term: string) => {
     if (flashcards.find(fc => eqIgnoreCase(fc.term, term))) {
         toast({ title: "Already Added", description: `"${term}" is already in your flashcards.` });
@@ -847,12 +821,6 @@ export default function HomePageClient() {
         isEnriched: false,
     };
     setFlashcards(prev => [...prev, newFlashcard]);
-
-    toast({
-      title: "Flashcard Added!",
-      description: `"${term}" added to your deck.`,
-      action: <Button variant="secondary" size="sm" onClick={() => handleRemoveFlashcard(newFlashcard.id)}>Undo</Button>,
-    });
 
     if (loaded) return;
 
@@ -922,7 +890,12 @@ export default function HomePageClient() {
 
   const handleRemoveFlashcard = (id: string) => {
     setFlashcards(prev => prev.filter(card => card.id !== id));
-    toast({ title: "Flashcard Removed", variant: "default" });
+  };
+
+  /** Add/remove buttons show "In your deck" instead of a toast; clicking again removes the card. */
+  const deckTerms = new Set(flashcards.map(fc => fc.term.toLowerCase()));
+  const handleRemoveFlashcardByTerm = (term: string) => {
+    setFlashcards(prev => prev.filter(card => !eqIgnoreCase(card.term, term)));
   };
   
   const handlePrintSong = async () => {
@@ -937,7 +910,6 @@ export default function HomePageClient() {
 
     let finalTranslatedLines = fullTranslationLines;
     if (!finalTranslatedLines) {
-      toast({ title: "Translating...", description: "Fetching full translation before printing." });
       setIsLoadingFullTranslation(true);
       setShowTranslationSpinner(true);
       const result = await getFullTranslation({ lines, sourceLanguage: currentLanguage, targetLanguage: "English" });
@@ -1043,7 +1015,6 @@ export default function HomePageClient() {
     setContentTitle(newTitle);
     setContentArtist(newArtist);
     setShowEditDetailsModal(false);
-    toast({ title: "Details Updated", description: "Title and artist information saved."});
   };
 
   const handleFetchVocabularyForTriage = async () => {
@@ -1105,7 +1076,6 @@ export default function HomePageClient() {
       return;
     }
   
-    toast({ title: "Creating Flashcards...", description: `Fetching details for ${wordsToAdd.length} new words. This might take a moment.` });
     setShowTriageModal(false);
     setIsLoadingCreatingFlashcards(true);
   
@@ -1265,8 +1235,6 @@ export default function HomePageClient() {
         Skip to main content
       </a>
 
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-background to-secondary/5 pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-accent/10 via-transparent to-transparent pointer-events-none" />
 
       <div className="relative z-10 flex flex-col min-h-screen">
       <LyricsLeapHeader
@@ -1293,7 +1261,6 @@ export default function HomePageClient() {
                 onLineHover={handleLineHover}
                 onWordSelect={handleWordSelect}
                 onWordDeselect={() => setSelectedWord(null)}
-                isProcessing={isProcessingText}
                 title={contentTitle}
                 artist={contentArtist}
                 languages={contentLanguages}
@@ -1308,6 +1275,9 @@ export default function HomePageClient() {
                 isLyricsExpanded={isLyricsExpanded}
                 onToggleLyricsExpanded={handleToggleLyricsExpanded}
                 onQuickAddToFlashcards={handleQuickAddToFlashcards}
+                deckTerms={deckTerms}
+                onRemoveFromFlashcards={handleRemoveFlashcardByTerm}
+                revealPolysemy={revealPolysemy}
                 isMultilingual={isMultilingual(contentLanguages)}
                 useMultilingualMode={useMultilingualMode}
                 onToggleMultilingualMode={handleToggleMultilingualMode}
@@ -1328,7 +1298,10 @@ export default function HomePageClient() {
                     explanation={aiExplanation}
                     isLoadingExplanation={isLoadingExplanation}
                     onAddToFlashcards={handleAddToFlashcards}
-                    onAddToFlashcardsFromDetails={handleAddToFlashcardsFromDetails}
+                    deckTerms={deckTerms}
+                    onRemoveFromFlashcards={handleRemoveFlashcardByTerm}
+                    revealPolysemy={revealPolysemy}
+                    onToggleRevealPolysemy={() => setRevealPolysemy(v => !v)}
                     selectedWord={selectedWord}
                     lineWordDetails={lineWordDetails}
                     isLoadingLineWordDetails={isLoadingLineWordDetails}
@@ -1360,8 +1333,6 @@ export default function HomePageClient() {
                     data={deepDiveData}
                     isLoading={isLoadingDeepDive}
                     onClose={() => setActiveDeepDiveWord(null)}
-                    lineWords={lineWordDetails}
-                    onWordSelect={handleDeepDive}
                   />
                 </div>
               </>
@@ -1373,7 +1344,6 @@ export default function HomePageClient() {
               <ContentUploader 
                 onContentSubmit={handleContentSubmit}
                 onLoadSampleSong={handleLoadSampleSong}
-                isLoading={isProcessingText}
                 currentLanguage={currentLanguage}
                 onLanguageChange={setCurrentLanguage}
               />
