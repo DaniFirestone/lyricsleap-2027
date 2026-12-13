@@ -27,5 +27,6 @@ If the provided text is too short or does not contain meaningful terms for study
 Text to Analyze:
 ${input.text}`,
     ExtractVocabularyOutputSchema,
+    { tier: 'fast' },
   );
 }

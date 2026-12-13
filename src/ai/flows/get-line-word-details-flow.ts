@@ -51,5 +51,6 @@ ${contextLine}
 Terms: ${input.terms.join(', ')}
 Language: ${input.language}`,
     LineWordDetailsOutputSchema,
+    { tier: 'fast' },
   );
 }

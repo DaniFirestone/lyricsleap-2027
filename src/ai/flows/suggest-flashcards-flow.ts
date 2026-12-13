@@ -35,6 +35,6 @@ If the provided text is too short or does not contain meaningful terms for study
 Text to Analyze:
 ${input.text}`,
     SuggestFlashcardsOutputSchema,
-    4096,
+    { tier: 'fast', maxTokens: 4096 },
   );
 }

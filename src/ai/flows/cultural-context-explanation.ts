@@ -52,6 +52,6 @@ ${regionGuidelines}
 Text to Analyze:
 ${input.text}`,
     CulturalContextExplanationOutputSchema,
-    4096,
+    { tier: 'rich', maxTokens: 4096 },
   );
 }

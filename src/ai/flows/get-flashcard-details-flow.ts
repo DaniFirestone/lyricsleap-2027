@@ -26,5 +26,6 @@ ${contextLine}
 Term: ${input.term}
 Language: ${input.language}`,
     FlashcardDetailsOutputSchema,
+    { tier: 'fast' },
   );
 }

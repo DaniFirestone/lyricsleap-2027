@@ -59,6 +59,6 @@ Be conversational and helpful. Focus on what's most interesting and useful about
 
 Put any general insights or cultural context in the 'analysis' field.`,
     WordDeepDiveOutputSchema,
-    4096,
+    { tier: 'rich', maxTokens: 4096 },
   );
 }

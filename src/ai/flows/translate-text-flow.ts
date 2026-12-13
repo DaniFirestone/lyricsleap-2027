@@ -26,5 +26,6 @@ Each string is the translation of the corresponding line. If an input line is em
 Input Lines (${input.sourceLanguage}):
 ${lines.map((line, i) => `Line ${i}: ${line}`).join('\n')}`,
     TranslateTextOutputSchema,
+    { tier: 'fast' },
   );
 }

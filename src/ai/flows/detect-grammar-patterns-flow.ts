@@ -45,5 +45,6 @@ Important:
 - Maximum 3 patterns per text (quality over quantity)
 - Be conversational and helpful, not academic`,
     GrammarPatternsOutputSchema,
+    { tier: 'rich' },
   );
 }

@@ -1,5 +1,6 @@
 import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { trackUsage, type CallUsage } from '@/ai/usage';
 
 export interface CacheBackend {
   get(key: string): Promise<{ result: unknown; expiry: number } | null>;
@@ -132,12 +133,33 @@ function setCachedResult(key: string, result: unknown, ttlMs: number): void {
   });
 }
 
-async function logAudit(flowName: string, input: unknown, output: unknown): Promise<void> {
+function summarizeUsage(usage: CallUsage[], durationMs: number): Record<string, unknown> {
+  const sum = (k: 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' | 'costUsd') =>
+    usage.reduce((acc, u) => acc + u[k], 0);
+  return {
+    durationMs,
+    model: [...new Set(usage.map((u) => u.model))].join(',') || null,
+    calls: usage.length,
+    inputTokens: sum('inputTokens'),
+    outputTokens: sum('outputTokens'),
+    cacheReadTokens: sum('cacheReadTokens'),
+    cacheWriteTokens: sum('cacheWriteTokens'),
+    costUsd: Number(sum('costUsd').toFixed(6)),
+  };
+}
+
+async function logAudit(
+  flowName: string,
+  input: unknown,
+  output: unknown,
+  metrics: Record<string, unknown> = {},
+): Promise<void> {
   try {
     await backend.addAudit({
       flowName,
       input,
       output,
+      ...metrics,
       timestamp: Date.now(),
       environment: process.env.NODE_ENV || 'development',
       persistent: true,
@@ -165,32 +187,22 @@ export function withCache<I, O>(
       return existing as Promise<O>;
     }
 
+    // Retries for rate limits, overload and timeouts happen inside the
+    // Anthropic SDK (src/ai/client.ts), so there is no second retry loop here.
     const promise = (async () => {
-      let retries = 0;
-      const maxRetries = 2;
-
-      while (retries <= maxRetries) {
-        try {
-          const result = await flowFn(input);
-          setCachedResult(key, result, ttlMs);
-          logAudit(flowName, input, result);
-          return result;
-        } catch (error) {
-          const errorStr = String(error);
-          const isRateLimit = errorStr.includes('429') || errorStr.toLowerCase().includes('too many requests');
-
-          if (isRateLimit && retries < maxRetries) {
-            retries++;
-            const waitTime = 1000 * Math.pow(2, retries);
-            await new Promise(resolve => setTimeout(resolve, waitTime));
-            continue;
-          }
-
-          throw error;
-        }
+      const started = Date.now();
+      try {
+        const { result, usage } = await trackUsage(() => flowFn(input));
+        setCachedResult(key, result, ttlMs);
+        logAudit(flowName, input, result, summarizeUsage(usage, Date.now() - started));
+        return result;
+      } catch (error) {
+        logAudit(flowName, input, null, {
+          durationMs: Date.now() - started,
+          error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+        });
+        throw error;
       }
-
-      throw new Error('Max retries exceeded for AI flow');
     })();
 
     inflight.set(key, promise);

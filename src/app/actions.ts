@@ -16,6 +16,7 @@ import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Resend } from 'resend';
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
+import { friendlyAIError } from "@/lib/errors";
 
 // Cached flow wrappers
 const cachedCulturalContext = withCache('culturalContext', CACHE_TTL.culturalContext, culturalContextExplanation);
@@ -86,8 +87,7 @@ export async function getCulturalContext(input: CulturalContextExplanationInput)
     return result;
   } catch (error) {
     console.error("Error fetching cultural context:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-    return { error: `Failed to fetch cultural explanations: ${errorMessage}.` };
+    return { error: friendlyAIError(error, 'cultural explanation') };
   }
 }
 
@@ -97,8 +97,7 @@ export async function getSuggestedFlashcards(input: SuggestFlashcardsInput): Pro
     return result;
   } catch (error) {
     console.error("Error fetching suggested flashcards:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-    return { error: `Failed to fetch flashcard suggestions: ${errorMessage}.` };
+    return { error: friendlyAIError(error, 'flashcard suggestions') };
   }
 }
 
@@ -108,8 +107,7 @@ export async function getLineWordDetails(input: LineWordDetailsInput): Promise<L
       return result;
     } catch (error) {
       console.error("Error fetching line word details:", error);
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      return { error: `Failed to fetch line word details: ${errorMessage}.` };
+      return { error: friendlyAIError(error, 'word details') };
     }
 }
 
@@ -119,8 +117,7 @@ export async function getFullTranslation(input: TranslateTextInput): Promise<Tra
     return result;
   } catch (error) {
     console.error("Error fetching full translation:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { error: `Failed to fetch full translation: ${errorMessage}.` };
+    return { error: friendlyAIError(error, 'translation') };
   }
 }
 
@@ -130,8 +127,7 @@ export async function getVocabulary(input: ExtractVocabularyInput): Promise<Extr
     return result;
   } catch (error) {
     console.error("Error extracting vocabulary:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-    return { error: `Failed to extract vocabulary: ${errorMessage}.` };
+    return { error: friendlyAIError(error, 'vocabulary list') };
   }
 }
 
@@ -141,8 +137,7 @@ export async function getFlashcardDetails(input: FlashcardDetailsInput): Promise
         return result;
     } catch (error) {
         console.error("Error enriching flashcard:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to enrich flashcard: ${errorMessage}.` };
+        return { error: friendlyAIError(error, 'flashcard details') };
     }
 }
 
@@ -152,8 +147,7 @@ export async function getWordDeepDive(input: WordDeepDiveInput): Promise<WordDee
         return result;
     } catch (error) {
         console.error("Error fetching word deep dive:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to fetch deep dive for word: ${errorMessage}.` };
+        return { error: friendlyAIError(error, 'word deep dive') };
     }
 }
 
@@ -163,8 +157,7 @@ export async function getMultilingualTranslation(input: DetectAndTranslateMultil
         return result;
     } catch (error) {
         console.error("Error detecting and translating multilingual content:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to detect languages and translate: ${errorMessage}.` };
+        return { error: friendlyAIError(error, 'translation') };
     }
 }
 
@@ -174,8 +167,7 @@ export async function getGrammarPatterns(input: GrammarPatternsInput): Promise<G
         return result;
     } catch (error) {
         console.error("Error detecting grammar patterns:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to detect grammar patterns: ${errorMessage}.` };
+        return { error: friendlyAIError(error, 'grammar patterns') };
     }
 }
 
@@ -185,8 +177,7 @@ export async function generateWordExamples(input: GenerateExamplesInput): Promis
         return result;
     } catch (error) {
         console.error("Error generating examples:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to generate examples: ${errorMessage}.` };
+        return { error: friendlyAIError(error, 'examples') };
     }
 }
 
@@ -196,7 +187,6 @@ export async function getVocabularyTriage(input: VocabularyTriageInput): Promise
         return result;
     } catch (error) {
         console.error("Error in vocabulary triage:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        return { error: `Failed to extract vocabulary: ${errorMessage}.` };
+        return { error: friendlyAIError(error, 'vocabulary list') };
     }
 }

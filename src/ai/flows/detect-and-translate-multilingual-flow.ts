@@ -39,5 +39,6 @@ For each line:
 Input Lines:
 ${input.lines.map((line, i) => `Line ${i}: ${line}`).join('\n')}`,
     DetectAndTranslateMultilingualOutputSchema,
+    { tier: 'fast' },
   );
 }
