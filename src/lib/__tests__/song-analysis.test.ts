@@ -52,8 +52,8 @@ describe('planSongAnalysis', () => {
   it('splits into chunks of the given size with stable line numbers', () => {
     const many = Array.from({ length: 20 }, (_, i) => `línea número ${i}`);
     const chunks = planSongAnalysis(many, 'Spanish', 8);
-    expect(chunks.map((c) => c.lines.length)).toEqual([8, 8, 4]);
-    expect(chunks[2].lines[0].lineNumber).toBe(17);
+    expect(chunks.map((c) => c.lines.length)).toEqual([3, 8, 8, 1]);
+    expect(chunks[2].lines[0].lineNumber).toBe(12);
   });
 
   it('builds a request that refers to lines by number', () => {
@@ -156,5 +156,44 @@ describe('SongAnalysisRunner', () => {
     const waiting = runner.waitFor(0, 5000);
     runner.cancel();
     expect(await waiting).toBe(false);
+  });
+});
+
+describe('buildLineAnalysis matching', () => {
+  const line = planSongAnalysis(["Si no te has venío, yo te vo'a esperar"], 'Spanish')[0].lines[0];
+
+  it('matches details by the echoed word even when term numbers are shifted', () => {
+    // Claude numbered every word in the line instead of the terms list.
+    const answer: AnalyzedLine = {
+      lineNumber: 1,
+      translation: "If you haven't come, I'll wait for you",
+      words: line.terms.map((t, i) => ({ termNumber: i + 3, word: t, translation: `gloss-${t}` })),
+      culturalNotes: [],
+    };
+    const result = buildLineAnalysis(line, answer, 'Spanish')!;
+    expect(result).not.toBeNull();
+    expect(result.wordDetails.find((d) => d.word === 'venío')?.translation).toBe('gloss-venío');
+    expect(result.wordDetails.find((d) => d.word === "vo'a")?.translation).toBe("gloss-vo'a");
+  });
+
+  it('accepts echoes that differ only in accents or apostrophe style', () => {
+    const answer: AnalyzedLine = {
+      lineNumber: 1,
+      translation: 'x',
+      words: line.terms.map((t, i) => ({
+        termNumber: i + 1,
+        word: t.replace('í', 'i').replace("'", '’'),
+        translation: `gloss-${i}`,
+      })),
+      culturalNotes: [],
+    };
+    expect(buildLineAnalysis(line, answer, 'Spanish')).not.toBeNull();
+  });
+});
+
+describe('first chunk size', () => {
+  it('keeps the first chunk small so the top of the song is ready first', () => {
+    const many = Array.from({ length: 20 }, (_, i) => `línea número ${i}`);
+    expect(planSongAnalysis(many, 'Spanish').map((c) => c.lines.length)).toEqual([3, 8, 8, 1]);
   });
 });

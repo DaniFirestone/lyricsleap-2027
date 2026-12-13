@@ -12,6 +12,8 @@ import { splitWords, uniqueLines, wordKey } from '@/lib/song-tokenize';
 import { lookupFunctionWord } from '@/lib/spanish-function-words';
 
 export const CHUNK_SIZE = 8;
+/** Lines in the first chunk, so the top of the song shows up fast. */
+export const FIRST_CHUNK_SIZE = 3;
 
 export interface PlannedLine {
   /** Number Claude uses to refer to the line (1-based, unique per song). */
@@ -37,6 +39,11 @@ export interface LineAnalysis {
   wordDetails: WordDetails[];
 }
 
+/** Word key that ignores accents and apostrophe style, for matching Claude's echo. */
+function looseKey(word: string): string {
+  return wordKey(word.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’ʼ‘]/g, "'"));
+}
+
 /** Built-in gloss for a word, or undefined if Claude must explain it. */
 export function tableWordDetails(word: string, language: string): WordDetails | undefined {
   if (language !== 'Spanish') return undefined;
@@ -59,9 +66,14 @@ export function planSongAnalysis(lines: string[], language: string, chunkSize = 
     return { lineNumber: i + 1, text, indexes, words, terms };
   });
 
+  // The first chunk is small so the top of the song is ready within a few
+  // seconds; the rest use the full size to keep the number of calls low.
   const chunks: PlannedChunk[] = [];
-  for (let i = 0; i < planned.length; i += chunkSize) {
-    chunks.push({ id: chunks.length, lines: planned.slice(i, i + chunkSize) });
+  const firstSize = Math.min(FIRST_CHUNK_SIZE, chunkSize);
+  for (let i = 0; i < planned.length; ) {
+    const size = chunks.length === 0 ? firstSize : chunkSize;
+    chunks.push({ id: chunks.length, lines: planned.slice(i, i + size) });
+    i += size;
   }
   return chunks;
 }
@@ -89,11 +101,18 @@ export function chunkRequest(
 export function buildLineAnalysis(line: PlannedLine, answer: AnalyzedLine | undefined, language: string): LineAnalysis | null {
   if (!answer || !answer.translation?.trim()) return null;
 
+  // Match each answer to its term by the word Claude echoed back; the term
+  // number is only a fallback. Models sometimes count every word in the line
+  // instead of the numbered terms, which would shift details onto the wrong
+  // words (seen live: venío got vo'a's details).
+  const termKeys = new Map(line.terms.map((t) => [looseKey(t), t]));
   const byTerm = new Map<string, WordDetails>();
   for (const w of answer.words) {
-    const term = line.terms[w.termNumber - 1];
-    if (!term) continue;
-    const { termNumber: _n, ...details } = w;
+    const { termNumber, ...details } = w;
+    const echoed = termKeys.get(looseKey(w.word ?? ''));
+    const term = echoed ?? line.terms[termNumber - 1];
+    if (!term || byTerm.has(wordKey(term))) continue;
+    if (!echoed && w.word && termKeys.size > 0) continue; // echoed a word that isn't a term
     byTerm.set(wordKey(term), { ...details, word: term });
   }
   // Every requested term must be answered; otherwise retry the line.
