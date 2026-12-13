@@ -43,9 +43,9 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - `client.ts` — `callClaude(system, prompt, zodSchema, options)`: structured outputs (`output_config` JSON schema), model tiers (`fast` = Claude Haiku 5.5 with thinking off, `rich` = Sonnet 4.6; override with `AI_MODEL_FAST` / `AI_MODEL_RICH`), SDK retries, `AIError` + `aiErrorMessage` for plain UI errors.
 - `usage.ts` — per-call model/latency/tokens/cost, collected by `withCache` into the audit log.
 - `system-prompts.ts` — short personas plus `getProficiencyInstruction`.
-- `flows/` — **10 flows, one per file.** Each defines Zod input/output, calls `callClaude`, and is surfaced via `actions.ts`:
+- `flows/` — **9 flows, one per file.** Each defines Zod input/output, calls `callClaude`, and is surfaced via `actions.ts`:
   - *Song analysis*: `analyze-song-chunk-flow` — translation, word details and cultural notes for ~8 lines at a time, run in the background when a song loads
-  - *Analysis*: `cultural-context-explanation`, `detect-grammar-patterns`, `get-line-word-details` (word-level POS/conjugation/person/standardForm/rootWord), `get-word-deep-dive`
+  - *Analysis*: `detect-grammar-patterns`, `get-line-word-details` (word-level POS/conjugation/person/standardForm/rootWord), `get-word-deep-dive`
   - *Translation*: `translate-text-flow`, `detect-and-translate-multilingual-flow`, `generate-examples-flow`
   - *Vocabulary*: `suggest-flashcards-flow`, `vocabulary-triage-flow`
 
@@ -72,11 +72,11 @@ Types for flashcards, AI explanation outputs, word details, proficiency levels.
 
 ## Key Features
 
-1. **Content flow** — user pastes/selects → split into lines → `InteractiveTextView` renders clickable lines + words → selecting a line fires parallel AI calls for translation, cultural context, and word details.
+1. **Content flow** — user pastes/selects → split into lines → `InteractiveTextView` renders clickable lines + words → selecting a line reads its translation, cultural notes and word details from the song analysis.
 2. **Word popovers** — click a word in the lyrics (or its Word-by-Word chip) to see translation, POS (via `posLabel`), conjugation + person (via `conjugationPhrase`), `standardForm` for slang (e.g. `llegao → llegado`), `rootWord` for non-matching lemmas. Polysemous Spanish words get an orange-highlighted translation.
 3. **Flashcards** — three creation paths: manual add from cultural-context terms, AI-suggested set, and vocabulary triage (mark known/unknown, convert unknown to flashcards).
 4. **Proficiency levels** — user-selectable level is passed into flows that support it, so explanations are pitched appropriately.
-5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a line that failed or expired from the session cache is re-queued with `reanalyze` (same request, so the server answers from its cache). Hover and neighbor prefetch never call flows directly; only a click that the analysis can't serve in 12s falls back to the per-line calls. Show Translation and Print read line translations from the analysis and translate only the missing lines. Server actions cache in Firestore.
+5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a line that failed or expired from the session cache is re-queued with `reanalyze` (same request, so the server answers from its cache). Hover and neighbor prefetch never call flows directly; only a click that the analysis can't serve in 12s falls back to a single-line `analyzeSongChunk` call, so every line's answer comes from the same flow. Show Translation and Print read line translations from the analysis and translate only the missing lines. Server actions cache in Firestore.
 6. **Analytics** — `analytics.featureUsed(...)` calls throughout `HomePageClient.tsx` track flashcard adds, song loads, etc.
 7. **Admin `/admin/audit`** — browsable table of recent AI invocations (inputs, outputs, env, time and cost) for debugging prompts, behind the admin sign-in.
 
