@@ -35,7 +35,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - Route segments:
   - `about/` — about/marketing page
   - `api/` — Next.js route handlers
-  - `audit/` — admin view of AI call logs (see `/audit` in browser)
+  - `admin/` — admin-only area (Google sign-in, allowlist in `ADMIN_EMAILS`); `admin/audit` is the AI call log. `audit/` redirects there. Every admin page/route checks `getAdmin()` from `src/lib/admin-auth.ts` on the server; visitors never sign in.
   - `print-song/`, `print-flashcards/` — print-optimized routes
   - `s/[slug]` — share links for sample songs
 
@@ -76,7 +76,7 @@ Types for flashcards, AI explanation outputs, word details, proficiency levels.
 4. **Proficiency levels** — user-selectable level is passed into flows that support it, so explanations are pitched appropriately.
 5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a click ahead of the analysis waits briefly, then falls back to the per-line calls. Server actions cache in Firestore.
 6. **Analytics** — `analytics.featureUsed(...)` calls throughout `HomePageClient.tsx` track flashcard adds, song loads, etc.
-7. **Admin `/audit`** — browsable table of recent AI invocations (inputs, outputs, env, time and cost) for debugging prompts.
+7. **Admin `/admin/audit`** — browsable table of recent AI invocations (inputs, outputs, env, time and cost) for debugging prompts, behind the admin sign-in.
 
 ## AI Flow Pattern
 
