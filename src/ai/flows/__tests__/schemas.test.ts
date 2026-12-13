@@ -13,14 +13,6 @@ import {
   GrammarPatternsOutputSchema,
 } from '@/ai/flows/detect-grammar-patterns-flow';
 import {
-  ExtractVocabularyInputSchema,
-  ExtractVocabularyOutputSchema,
-} from '@/ai/flows/extract-vocabulary-flow';
-import {
-  FlashcardDetailsInputSchema,
-  FlashcardDetailsOutputSchema,
-} from '@/ai/flows/get-flashcard-details-flow';
-import {
   GenerateExamplesInputSchema,
   GenerateExamplesOutputSchema,
 } from '@/ai/flows/generate-examples-flow';
@@ -161,71 +153,6 @@ describe('GrammarPatternsOutputSchema', () => {
         example: 'Ojalá que llueva',
         learnerTip: 'Use after ojalá',
       }],
-    }).success).toBe(true);
-  });
-});
-
-// ─── extract-vocabulary-flow ──────────────────────────────────────────────────
-
-describe('ExtractVocabularyInputSchema', () => {
-  it('accepts required fields only', () => {
-    expect(ExtractVocabularyInputSchema.safeParse({
-      text: 'La vida es bella',
-      language: 'Spanish',
-    }).success).toBe(true);
-  });
-
-  it('accepts optional count', () => {
-    expect(ExtractVocabularyInputSchema.safeParse({
-      text: 'La vida es bella',
-      language: 'Spanish',
-      count: 15,
-    }).success).toBe(true);
-  });
-});
-
-describe('ExtractVocabularyOutputSchema', () => {
-  it('accepts a list of vocabulary strings', () => {
-    expect(ExtractVocabularyOutputSchema.safeParse({
-      vocabulary: ['vida', 'bella'],
-    }).success).toBe(true);
-  });
-
-  it('accepts an empty vocabulary array', () => {
-    expect(ExtractVocabularyOutputSchema.safeParse({ vocabulary: [] }).success).toBe(true);
-  });
-});
-
-// ─── get-flashcard-details-flow ───────────────────────────────────────────────
-
-describe('FlashcardDetailsInputSchema', () => {
-  it('accepts required fields only', () => {
-    expect(FlashcardDetailsInputSchema.safeParse({
-      term: 'lluvia',
-      language: 'Spanish',
-    }).success).toBe(true);
-  });
-
-  it('accepts optional context', () => {
-    expect(FlashcardDetailsInputSchema.safeParse({
-      term: 'lluvia',
-      language: 'Spanish',
-      context: 'La lluvia cae fuerte',
-    }).success).toBe(true);
-  });
-});
-
-describe('FlashcardDetailsOutputSchema', () => {
-  it('accepts valid output with usage examples', () => {
-    expect(FlashcardDetailsOutputSchema.safeParse({
-      usageExamples: ['Está lloviendo. (It is raining.)', 'Me gusta la lluvia. (I like rain.)'],
-    }).success).toBe(true);
-  });
-
-  it('accepts optional rootWord', () => {
-    expect(FlashcardDetailsOutputSchema.safeParse({
-      rootWord: 'llover',
-      usageExamples: ['La lluvia cae. (Rain falls.)'],
     }).success).toBe(true);
   });
 });

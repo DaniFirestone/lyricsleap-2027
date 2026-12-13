@@ -133,6 +133,20 @@ describe('SongAnalysisRunner', () => {
     expect(await done).toEqual({ analyzed: 1, failed: 1 });
   });
 
+  it('reanalyze re-sends the original chunk for an analyzed or failed line', async () => {
+    const chunks = chunksOf(4);
+    const analyze = vi.fn(async (c: (typeof chunks)[number]) => c.lines.map((l) => answerFor(l)));
+    const runner = new SongAnalysisRunner({ chunks, language: 'Spanish', onLine: () => {}, analyze }).start();
+    expect(runner.reanalyze(0)).toBe(false); // still queued: nothing to do
+    expect(await runner.waitFor(2, 1000)).toBe(true);
+    analyze.mockClear();
+    expect(runner.reanalyze(2)).toBe(true);
+    expect(runner.isPending(2)).toBe(true);
+    expect(await runner.waitFor(2, 1000)).toBe(true);
+    expect(analyze).toHaveBeenCalledTimes(1);
+    expect(analyze.mock.calls[0][0]).toBe(chunks[1]);
+  });
+
   it('retries a chunk whose call failed', async () => {
     const chunks = chunksOf(2);
     let calls = 0;
