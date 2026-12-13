@@ -25,7 +25,7 @@ import { useFlashcardDeck } from '@/hooks/use-flashcard-deck';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 import { useTheme } from '@/contexts/ThemeContext';
-import { usePreferences } from '@/contexts/PreferencesContext';
+import { usePreferences, type ViewMode } from '@/contexts/PreferencesContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
@@ -54,6 +54,8 @@ export default function HomePageClient() {
   const {
     preferredLanguage,
     setPreferredLanguage,
+    viewMode,
+    setViewMode,
     rememberSession,
     isHydrated: prefsHydrated,
   } = usePreferences();
@@ -114,7 +116,15 @@ export default function HomePageClient() {
   const [isLyricsExpanded, setIsLyricsExpanded] = useState(false);
 
   // Word-by-Word "other meanings" highlight; the word popover follows it too.
-  const [revealPolysemy, setRevealPolysemy] = useState(false);
+  const [revealPolysemyToggle, setRevealPolysemy] = useState(false);
+  // Simple view hides the toggle, so the highlight only shows in Detailed.
+  const detailedView = viewMode === 'detailed';
+  const revealPolysemy = detailedView && revealPolysemyToggle;
+  const handleViewModeChange = useCallback((mode: ViewMode) => {
+    if (mode === viewMode) return;
+    setViewMode(mode);
+    analytics.featureUsed('view_mode_change', { mode });
+  }, [viewMode, setViewMode]);
 
   // Refs for rate limiting and debounce
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -844,6 +854,7 @@ export default function HomePageClient() {
                 deckTerms={deckTerms}
                 onRemoveFromFlashcards={handleRemoveFlashcardByTerm}
                 revealPolysemy={revealPolysemy}
+                detailed={detailedView}
                 isMultilingual={isMultilingual(contentLanguages)}
                 useMultilingualMode={useMultilingualMode}
                 onToggleMultilingualMode={handleToggleMultilingualMode}
@@ -877,6 +888,8 @@ export default function HomePageClient() {
                     isLoadingLineWordDetails={isLoadingLineWordDetails}
                     language={currentLanguage}
                     originalText={originalText}
+                    viewMode={viewMode}
+                    onViewModeChange={handleViewModeChange}
                   />
 
                   <FlashcardDeck
