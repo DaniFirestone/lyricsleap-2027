@@ -1,6 +1,6 @@
 "use client";
 
-import { Zap, RotateCw, Settings, Shield, Trash2, Share2 } from 'lucide-react';
+import { Zap, Plus, Settings, Shield, Trash2, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '../ui/button';
@@ -53,7 +53,7 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
               >
                 Home
                 {pathname === '/' && (
-                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-secondary rounded-full" />
+                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-primary rounded-full" />
                 )}
               </Link>
               <Link
@@ -64,7 +64,7 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
               >
                 About
                 {pathname === '/about' && (
-                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-secondary rounded-full" />
+                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-primary rounded-full" />
                 )}
               </Link>
             </nav>
@@ -136,26 +136,28 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
             {showShareButton && (
                 <Button
                     variant="ghost"
-                    size="icon"
+                    size="sm"
                     onClick={onShare}
-                    className="h-10 w-10 rounded-full text-foreground/50 hover:bg-primary/10 hover:text-primary transition-colors"
-                    aria-label="Copy a shareable link to this content"
-                    title="Copy a shareable link to this content"
+                    className="h-10 rounded-full px-3 text-foreground/70 hover:bg-primary/10 hover:text-primary transition-colors"
+                    aria-label="Copy a link to this song"
+                    title="Copy a link to this song"
                 >
-                    <Share2 className="h-5 w-5" />
+                    <Share2 className="h-4 w-4 sm:mr-2" />
+                    <span className="hidden sm:inline">Share</span>
                 </Button>
             )}
 
             {showRestartButton && (
                 <Button
-                    variant="ghost"
-                    size="icon"
+                    variant="outline"
+                    size="sm"
                     onClick={onRestart}
-                    className="h-10 w-10 rounded-full text-primary/60 hover:bg-primary/10 hover:text-primary transition-all active:rotate-90"
+                    className="h-10 rounded-full px-3 text-primary hover:bg-primary/10 hover:text-primary transition-colors"
                     aria-label="Start over with a new song"
                     title="Start over with a new song"
                 >
-                    <RotateCw className="h-5 w-5" strokeWidth={3} />
+                    <Plus className="h-4 w-4 sm:mr-2" />
+                    <span className="hidden sm:inline">New song</span>
                 </Button>
             )}
         </div>

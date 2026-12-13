@@ -34,7 +34,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 interface ContentUploaderProps {
   onContentSubmit: (text: string, language: string, fileNameForTitle?: string) => void;
   onLoadSampleSong: (song: { lyrics: string; language: string; title: string; artist: string; languages?: string }) => void;
-  isLoading: boolean;
+  isLoading?: boolean;
   currentLanguage: string;
   onLanguageChange: (language: string) => void;
 }
@@ -56,7 +56,7 @@ const OrSeparator = () => (
 export function ContentUploader({
   onContentSubmit,
   onLoadSampleSong,
-  isLoading,
+  isLoading = false,
   currentLanguage,
   onLanguageChange
 }: ContentUploaderProps) {

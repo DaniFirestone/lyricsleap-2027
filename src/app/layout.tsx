@@ -55,7 +55,6 @@ export default function RootLayout({
           `}
         </Script>
         {/* End Google Tag Manager */}
-        <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

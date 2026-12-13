@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import type { WordDetails } from "@/types/lyricsleap";
 import { WordDetailPopoverContent } from "./ExplanationPanel";
 import { generateWordExamples } from "@/app/actions";
+import { hasMultipleMeanings } from "@/lib/spanish-multi-meaning-words";
 
 const PREFETCH_DEDUP_CAP = 200;
 
@@ -40,6 +41,11 @@ interface InteractiveTextViewProps {
   isLyricsExpanded: boolean;
   onToggleLyricsExpanded: () => void;
   onQuickAddToFlashcards: (term: string) => void;
+  /** Lowercased terms already in the deck. */
+  deckTerms: Set<string>;
+  onRemoveFromFlashcards: (term: string) => void;
+  /** Word-by-Word "other meanings" toggle; when on, the popover lists them too. */
+  revealPolysemy?: boolean;
   isMultilingual?: boolean;
   useMultilingualMode?: boolean;
   onToggleMultilingualMode?: (enable: boolean) => void;
@@ -78,6 +84,9 @@ export function InteractiveTextView({
   isLyricsExpanded,
   onToggleLyricsExpanded,
   onQuickAddToFlashcards,
+  deckTerms,
+  onRemoveFromFlashcards,
+  revealPolysemy = false,
   isMultilingual = false,
   useMultilingualMode = false,
   onToggleMultilingualMode,
@@ -217,11 +226,17 @@ export function InteractiveTextView({
               ) : wordInfo ? (
                 <WordDetailPopoverContent
                   wt={wordInfo}
-                  isSelected={true}
                   onAddToFlashcards={() => onQuickAddToFlashcards(segment)}
+                  inDeck={deckTerms.has(segment.toLowerCase())}
+                  onRemoveFromFlashcards={() => onRemoveFromFlashcards(segment)}
                   language={language}
                   context={lineText}
-                  showAlternates={false}
+                  showAlternates={
+                    revealPolysemy &&
+                    language === 'Spanish' &&
+                    hasMultipleMeanings(wordInfo.word) &&
+                    (wordInfo.alternateMeanings?.length ?? 0) >= 1
+                  }
                 />
               ) : (
                 <div className="py-2 text-center text-sm text-muted-foreground">
