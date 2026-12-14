@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PageMark } from '@/components/cita/PageMark';
 import { usePreferences, type ViewMode } from '@/contexts/PreferencesContext';
 import { clearCitas, useCitas } from '@/hooks/use-citas';
+import { syncCitasNow, useCitaSync } from '@/hooks/use-cita-sync';
+import { agoLabel } from '@/lib/cita/format';
+import { mergeCitaImport, parseCitaImport } from '@/lib/cita/import';
 import { updateSettings } from '@/lib/cita/collection';
 import type { CitaSettings } from '@/lib/cita/types';
 import { cn } from '@/lib/utils';
@@ -13,6 +16,10 @@ export default function CitaSettingsPage() {
   const { data, update } = useCitas();
   const { viewMode, setViewMode } = usePreferences();
   const [confirming, setConfirming] = useState(false);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const sync = useCitaSync();
+  const account = sync.account;
   const set = (patch: Partial<CitaSettings>) => update(d => updateSettings(d, patch));
   const seen = data.cards.filter(c => c.firstSeen).length;
 
@@ -26,6 +33,25 @@ export default function CitaSettingsPage() {
     a.download = `palabra-cita-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const importFile = async (file: File) => {
+    const parsed = parseCitaImport(await file.text());
+    if (!parsed) {
+      setImportNote('No citas or review history found in that file.');
+      return;
+    }
+    let result = { added: 0, updated: 0 };
+    update(d => {
+      const r = mergeCitaImport(d, parsed.data);
+      result = r;
+      return r.data;
+    });
+    const parts = [
+      result.added && `${result.added} added`,
+      result.updated && `${result.updated} updated with newer reviews`,
+    ].filter(Boolean);
+    setImportNote(parts.length ? `Imported: ${parts.join(', ')}.` : 'Everything in that file was already here.');
   };
 
   return (
@@ -89,11 +115,49 @@ export default function CitaSettingsPage() {
 
         <div className="space-y-2 border-t border-cita-rule pt-8 text-[13px] tracking-[0.02em] text-cita-ink-2">
           <p className="text-[11px] tracking-[0.06em] text-cita-ink-3">
-            Your citas are saved on this device{seen ? ` · ${seen} sentence${seen === 1 ? '' : 's'} reviewed` : ''}.
+            {account
+              ? `Saved on this device and to ${account.email}`
+              : 'Your citas are saved on this device'}
+            {seen ? ` · ${seen} sentence${seen === 1 ? '' : 's'} reviewed` : ''}.
           </p>
+          {account && (
+            <p className="text-[11px] tracking-[0.06em] text-cita-ink-3" aria-live="polite">
+              {sync.phase === 'syncing'
+                ? 'Syncing…'
+                : sync.phase === 'error'
+                  ? `Not synced: ${sync.error}`
+                  : sync.lastSyncedAt
+                    ? `Synced ${agoLabel(new Date(sync.lastSyncedAt).toISOString())}.`
+                    : ''}{' '}
+              {sync.phase !== 'syncing' && (
+                <button type="button" onClick={() => void syncCitasNow()} className="underline hover:text-cita-ink">
+                  Sync now
+                </button>
+              )}
+            </p>
+          )}
           <button type="button" onClick={exportData} className="block hover:text-cita-ink">
             Export your data
           </button>
+          <button type="button" onClick={() => fileRef.current?.click()} className="block hover:text-cita-ink">
+            Import a file
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={e => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void importFile(file);
+            }}
+          />
+          {importNote && (
+            <p className="text-[12px] text-cita-ink" aria-live="polite">
+              {importNote}
+            </p>
+          )}
           {!confirming ? (
             <button type="button" onClick={() => setConfirming(true)} className="block hover:text-cita-ink">
               Forget my citas
@@ -101,7 +165,9 @@ export default function CitaSettingsPage() {
           ) : (
             <div className="rounded-md border border-cita-error-border p-3">
               <p className="text-[12px] text-cita-ink">
-                This removes every saved cita and all review history from this device. It can&apos;t be undone.
+                {account
+                  ? 'This removes every saved cita and all review history from this device and from your account. It can\u2019t be undone.'
+                  : 'This removes every saved cita and all review history from this device. It can\u2019t be undone.'}
               </p>
               <div className="mt-3 flex gap-4 text-[12px]">
                 <button

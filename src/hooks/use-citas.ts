@@ -39,6 +39,12 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** The current device copy, for code outside React (the account sync). */
+export const readCitas = read;
+
+/** Calls `listener` after every change, from this tab or another. */
+export const subscribeCitas = subscribe;
+
 export function updateCitas(fn: (data: CitaData) => CitaData) {
   const next = fn(read());
   if (next === current) return;
