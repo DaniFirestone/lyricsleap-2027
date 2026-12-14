@@ -19,9 +19,14 @@ function dayKeyOfIso(iso?: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : localDayKey(d);
 }
 
+/** Which song a cita belongs to: its lyrics key, or its title for older citas. */
+export function songOf(s: Sentence): string | null {
+  return s.source.kind === 'song' ? s.source.songKey ?? s.source.title : null;
+}
+
 /** Song citas sharing a line are siblings too: one blank per line per day. */
 function lineKey(s: Sentence): string | null {
-  return s.source.kind === 'song' ? `${s.source.title}\u0000${s.source.lineIndex}` : null;
+  return s.source.kind === 'song' ? `${songOf(s)}\u0000${s.source.lineIndex}` : null;
 }
 
 export interface QueueOptions {
@@ -130,10 +135,10 @@ export function buildExtraPracticeQueue(cards: UserCard[], sentences: Sentence[]
 }
 
 /** Cards from one song, for "Review these now" in the song's deck panel. Ignores the daily budget. */
-export function buildSongQueue(cards: UserCard[], sentences: Sentence[], songTitle: string, now = new Date()): UserCard[] {
+export function buildSongQueue(cards: UserCard[], sentences: Sentence[], song: string, now = new Date()): UserCard[] {
   const cardBySentence = new Map(cards.map(c => [c.sentenceId, c]));
   return sentences
-    .filter(s => s.source.kind === 'song' && s.source.title === songTitle)
+    .filter(s => songOf(s) === song)
     .sort(newOrder)
     .map(
       s =>

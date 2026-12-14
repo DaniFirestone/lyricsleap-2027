@@ -1,13 +1,12 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
+import Link from 'next/link';
 import type { Flashcard as FlashcardType } from '@/types/lyricsleap';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Trash2, Layers, Loader2, Printer, SearchCheck, Share2 } from "lucide-react";
-import { cn } from '@/lib/utils';
 import { Skeleton } from '../ui/skeleton';
 
 interface FlashcardDeckProps {
@@ -18,6 +17,8 @@ interface FlashcardDeckProps {
   onShareDeck?: () => void;
   /** One sorter for the song's slang and key words. */
   onBuildDeck: () => void;
+  /** Opens a palabra cita review of this song's citas. */
+  reviewHref?: string;
   isLoadingBuildDeck: boolean;
   hasContent: boolean;
 }
@@ -34,61 +35,29 @@ const FlashcardSkeletons = () => (
 );
 
 
-const Flashcard = ({ card, onRemoveFlashcard }: { card: FlashcardType, onRemoveFlashcard: (id: string) => void }) => {
-  const [isFlipped, setIsFlipped] = useState(false);
-  const toggleFlip = () => setIsFlipped(prev => !prev);
-
-  return (
-    <div className="perspective-1000">
-      <div
-        className={cn(
-          "relative rounded-lg border bg-card text-card-foreground w-full min-h-[150px] cursor-pointer transition-all duration-700 preserve-3d",
-          isFlipped ? "rotate-y-180" : "",
-        )}
-        onClick={toggleFlip}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { toggleFlip(); } }}
-        role="button"
-        tabIndex={0}
-        aria-label={`Flashcard for ${card.term}. Click to flip.`}
-      >
-        {/* Front of the card */}
-        <div className="absolute inset-0 p-4 flex flex-col justify-center items-center backface-hidden">
-          <h3 className="text-xl text-center font-semibold text-primary mb-2">{card.term}</h3>
-          <div className="text-xs text-muted-foreground self-center mt-auto">Click to flip</div>
-        </div>
-
-        {/* Back of the card */}
-        <div className="absolute inset-0 p-4 flex flex-col justify-between backface-hidden rotate-y-180 overflow-hidden">
-          <div className="flex justify-between items-start gap-1 mb-1">
-            <h4 className="text-md font-semibold text-primary shrink truncate" title={card.term}>{card.term}</h4>
-            <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 shrink-0"
-                onClick={(e) => { e.stopPropagation(); onRemoveFlashcard(card.id); }}
-                aria-label={`Remove flashcard for ${card.term}`}
-            >
-                <Trash2 className="h-4 w-4 text-destructive/70 hover:text-destructive" />
-            </Button>
-          </div>
-          <div className="flex-grow mt-1 overflow-y-auto">
-            <ScrollArea className="h-full max-h-[80px] pr-2">
-                {card.translation && <p className="text-base font-medium text-foreground mb-2">{card.translation}</p>}
-                {card.explanation && <p className="text-sm text-foreground/70 leading-snug whitespace-pre-wrap mb-2">{card.explanation}</p>}
-                {card.usageExamples && card.usageExamples.length > 0 && (
-                    <div className="mt-2 space-y-1 text-xs text-muted-foreground/80">
-                        {card.usageExamples.map((ex: string, i: number) => (
-                            <p key={`${card.id}-ex-${i}`} className="whitespace-pre-wrap">{ex}</p>
-                        ))}
-                    </div>
-                )}
-            </ScrollArea>
-          </div>
-        </div>
-      </div>
+/** One saved word: term, meaning, and its line, with remove. */
+const DeckRow = ({ card, onRemoveFlashcard }: { card: FlashcardType, onRemoveFlashcard: (id: string) => void }) => (
+  <li className="flex items-start justify-between gap-3 py-2.5">
+    <div className="min-w-0">
+      <p className="text-sm">
+        <span className="font-semibold text-primary">{card.term}</span>
+        {card.translation && <span className="text-foreground/80"> · {card.translation}</span>}
+      </p>
+      {card.usageExamples?.[0] && (
+        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={card.usageExamples[0]}>{card.usageExamples[0]}</p>
+      )}
     </div>
-  );
-};
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-7 w-7 shrink-0"
+      onClick={() => onRemoveFlashcard(card.id)}
+      aria-label={`Remove ${card.term}`}
+    >
+      <Trash2 className="h-4 w-4 text-destructive/70 hover:text-destructive" />
+    </Button>
+  </li>
+);
 
 
 export function FlashcardDeck({
@@ -98,6 +67,7 @@ export function FlashcardDeck({
   onPrint,
   onShareDeck,
   onBuildDeck,
+  reviewHref,
   isLoadingBuildDeck,
   hasContent,
 }: FlashcardDeckProps) {
@@ -117,24 +87,20 @@ export function FlashcardDeck({
     if (flashcards.length === 0) {
       return (
         <div className="text-center py-12">
-          <p className="text-muted-foreground">Your flashcard deck is empty.</p>
+          <p className="text-muted-foreground">No words saved from this song yet.</p>
           <p className="text-sm text-muted-foreground mt-2">
-            Add words from the lyrics, or use Build my deck to sort the song's slang and key words.
+            Add words from the lyrics, or use Build my deck. Each one becomes a cita: its line with the word blanked, for daily review.
           </p>
         </div>
       );
     }
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4">
+      <ul className="divide-y divide-border/40">
         {flashcards.map((card) => (
-          <Flashcard 
-            key={card.id} 
-            card={card} 
-            onRemoveFlashcard={onRemoveFlashcard} 
-          />
+          <DeckRow key={card.id} card={card} onRemoveFlashcard={onRemoveFlashcard} />
         ))}
-      </div>
+      </ul>
     )
   }
 
@@ -148,10 +114,10 @@ export function FlashcardDeck({
             <div>
                 <CardTitle className="font-headline text-lg flex items-center">
                     <Layers className="h-6 w-6 mr-2 text-primary" />
-                    My Flashcard Deck {!isCreating && `(${flashcards.length})`}
+                    Citas from this song {!isCreating && `(${flashcards.length})`}
                 </CardTitle>
                 {flashcards.length > 0 && (
-                  <CardDescription className="text-xs mt-1">Click a card to flip it.</CardDescription>
+                  <CardDescription className="text-xs mt-1">Saved to palabra cita. They come up in your daily review.</CardDescription>
                 )}
             </div>
             {flashcards.length > 0 && (
@@ -169,7 +135,12 @@ export function FlashcardDeck({
               </div>
             )}
           </div>
-          <div className="pt-4">
+          <div className="flex flex-wrap gap-2 pt-4">
+            {reviewHref && flashcards.length > 0 && (
+              <Button asChild size="sm">
+                <Link href={reviewHref}>Review these now</Link>
+              </Button>
+            )}
             <Button onClick={onBuildDeck} disabled={anyLoading || !hasContent} variant="outline" size="sm">
               {isLoadingBuildDeck ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <SearchCheck className="mr-2 h-4 w-4" />}
               Build my deck

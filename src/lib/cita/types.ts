@@ -16,6 +16,10 @@ export type CitaSource =
       artist?: string;
       /** Sample-song slug, when the song has a share link. */
       slug?: string;
+      /** Hash of the lyrics (songKeyFor), so two songs with the same title never mix. */
+      songKey?: string;
+      /** The song's language, e.g. "Spanish", for audio. */
+      language?: string;
       /** Index of the line in the song, for the "see it in the song" link. */
       lineIndex: number;
     };

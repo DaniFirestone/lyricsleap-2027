@@ -101,7 +101,7 @@ export default function HomePageClient() {
   const [showEditDetailsModal, setShowEditDetailsModal] = useState(false);
 
   const {
-    flashcards, setFlashcards, deckTerms, isCreatingFlashcards,
+    flashcards, setFlashcards, sessionCardCount, songKey, deckTerms, isCreatingFlashcards,
     handleAddToFlashcards, handleQuickAddToFlashcards, handleRemoveFlashcard, handleRemoveFlashcardByTerm,
     handlePrintFlashcards, handleBuildDeck, handleCreateFlashcardsFromTriage, triage,
   } = useFlashcardDeck({
@@ -705,8 +705,9 @@ export default function HomePageClient() {
     setShowEditDetailsModal(false);
   };
 
+  // Citas are kept across songs; only session-only cards would be lost.
   const triggerRestart = () => {
-    if (flashcards.length > 0) {
+    if (sessionCardCount > 0) {
         setShowRestartConfirm(true);
     } else {
         handleRestart();
@@ -899,6 +900,7 @@ export default function HomePageClient() {
                     onPrint={handlePrintFlashcards}
                     onShareDeck={handleShareDeck}
                     onBuildDeck={handleBuildDeck}
+                    reviewHref={songKey ? `/cita/review?song=${encodeURIComponent(songKey)}` : undefined}
                     isLoadingBuildDeck={triage.isLoading}
                     hasContent={!!originalText.trim()}
                   />
@@ -991,7 +993,7 @@ export default function HomePageClient() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure you want to start over?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will clear the current song and your deck of {flashcards.length} flashcards. This action cannot be undone.
+              This will clear the current song and {sessionCardCount} flashcard{sessionCardCount === 1 ? '' : 's'} that aren&apos;t saved to palabra cita. Your citas stay saved.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
