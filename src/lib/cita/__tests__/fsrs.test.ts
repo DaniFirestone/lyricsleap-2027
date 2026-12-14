@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { allowedRatings, classifyWord, computeNextReview, createInitialState, isDue, strengthDots } from '../fsrs';
+
+const now = new Date('2026-12-14T10:00:00');
+const DAY = 86_400_000;
+
+describe('computeNextReview', () => {
+  it('schedules a new card into the future and counts the rep', () => {
+    const next = computeNextReview(createInitialState(now), 'good', now);
+    expect(new Date(next.due).getTime()).toBeGreaterThan(now.getTime());
+    expect(next.reps).toBe(1);
+    expect(next.lastReview).toBe(now.toISOString());
+  });
+
+  it('keeps the short-term learning step between reviews', () => {
+    const first = computeNextReview(createInitialState(now), 'good', now);
+    expect(first.learningSteps).toBeGreaterThanOrEqual(0);
+    const later = new Date(first.due);
+    const second = computeNextReview(first, 'good', later);
+    expect(new Date(second.due).getTime()).toBeGreaterThan(later.getTime());
+  });
+
+  it('pushes Easy further out than Hard', () => {
+    let st = createInitialState(now);
+    st = computeNextReview(st, 'good', now);
+    st = computeNextReview(st, 'good', new Date(now.getTime() + DAY));
+    const at = new Date(st.due);
+    const hard = computeNextReview(st, 'hard', at);
+    const easy = computeNextReview(st, 'easy', at);
+    expect(new Date(easy.due).getTime()).toBeGreaterThan(new Date(hard.due).getTime());
+  });
+
+  it('counts a lapse when a review card is forgotten', () => {
+    let st = createInitialState(now);
+    st = computeNextReview(st, 'easy', now);
+    const at = new Date(st.due);
+    const forgot = computeNextReview(st, 'again', at);
+    expect(forgot.lapses).toBe(1);
+  });
+});
+
+describe('isDue', () => {
+  it('compares due against now', () => {
+    const st = createInitialState(now);
+    expect(isDue(st, now)).toBe(true);
+    expect(isDue({ ...st, due: new Date(now.getTime() + 1000).toISOString() }, now)).toBe(false);
+  });
+});
+
+describe('allowedRatings', () => {
+  it('offers Hard, Good, Easy after a clean correct answer', () => {
+    expect(allowedRatings(true, 0)).toEqual(['hard', 'good', 'easy']);
+  });
+  it('offers Forgot, Hard, Good after a wrong answer', () => {
+    expect(allowedRatings(false, 0)).toEqual(['again', 'hard', 'good']);
+  });
+  it('caps at Good after Translate and at Hard after Show options', () => {
+    expect(allowedRatings(true, 1)).toEqual(['hard', 'good']);
+    expect(allowedRatings(true, 2)).toEqual(['hard']);
+    expect(allowedRatings(false, 2)).toEqual(['again', 'hard']);
+  });
+});
+
+describe('classifyWord', () => {
+  const base = createInitialState(now);
+  it('calls a much-forgotten word returning', () => {
+    expect(classifyWord({ state: { ...base, lapses: 3, reps: 6 } }, now)).toBe('returning');
+  });
+  it('calls a stable, far-off word learned', () => {
+    const due = new Date(now.getTime() + 40 * DAY).toISOString();
+    expect(classifyWord({ state: { ...base, stability: 30, due } }, now)).toBe('learned');
+  });
+  it('defaults to learning', () => {
+    expect(classifyWord({ state: base }, now)).toBe('learning');
+  });
+});
+
+describe('strengthDots', () => {
+  it('grows with stability and caps at 5', () => {
+    expect(strengthDots(0)).toBe(0);
+    expect(strengthDots(1)).toBe(1);
+    expect(strengthDots(1000)).toBe(5);
+  });
+});
