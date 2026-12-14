@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { PreferencesProvider } from '@/contexts/PreferencesContext';
 import Script from 'next/script';
+import { CitaSync } from '@/components/cita/CitaSync';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.lyricsleap.com'),
@@ -70,6 +71,7 @@ export default function RootLayout({
           <PreferencesProvider>
             {children}
             <Toaster />
+            <CitaSync />
           </PreferencesProvider>
         </ThemeProvider>
       </body>
