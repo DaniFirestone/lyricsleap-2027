@@ -1,6 +1,6 @@
 import type { CitaSettings, LastAttempt, ReviewState, Sentence, UserCard } from './types';
 import { DEFAULT_CITA_SETTINGS } from './types';
-import { localDayKey } from './queue';
+import { localDayKey, songOf } from './queue';
 
 export const CITA_DATA_VERSION = 1 as const;
 
@@ -27,7 +27,7 @@ function sameSongCita(a: Sentence, b: Sentence): boolean {
   return (
     a.source.kind === 'song' &&
     b.source.kind === 'song' &&
-    a.source.title === b.source.title &&
+    songOf(a) === songOf(b) &&
     a.source.lineIndex === b.source.lineIndex &&
     a.answer.toLowerCase() === b.answer.toLowerCase()
   );
@@ -41,6 +41,12 @@ export function findSongCita(data: CitaData, cita: Sentence): Sentence | undefin
 export function addSongCita(data: CitaData, cita: Sentence): CitaData {
   if (findSongCita(data, cita)) return data;
   return { ...data, songCitas: [...data.songCitas, cita] };
+}
+
+/** Replaces a song cita in place (same id), e.g. once its word details arrive. Progress is kept. */
+export function replaceSongCita(data: CitaData, cita: Sentence): CitaData {
+  if (!data.songCitas.some(s => s.id === cita.id)) return data;
+  return { ...data, songCitas: data.songCitas.map(s => (s.id === cita.id ? cita : s)) };
 }
 
 /** Removes a song cita and its progress. */

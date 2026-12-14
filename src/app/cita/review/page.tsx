@@ -12,11 +12,12 @@ import { dropCard, putCard, recordReview, todayBonus } from '@/lib/cita/collecti
 import { evaluate, type EvaluateResult } from '@/lib/cita/evaluate';
 import { filledSentence } from '@/lib/cita/format';
 import { computeNextReview } from '@/lib/cita/fsrs';
-import { buildExtraPracticeQueue, buildQueue } from '@/lib/cita/queue';
+import { buildExtraPracticeQueue, buildQueue, buildSongQueue } from '@/lib/cita/queue';
+import { distractorsFor } from '@/lib/cita/song-cita';
 import type { CitaSettings, LastAttempt, Rating, Sentence, UserCard } from '@/lib/cita/types';
 import { cn } from '@/lib/utils';
 
-type Mode = 'review' | 'extra';
+type Mode = 'review' | 'extra' | 'song';
 
 export default function CitaReviewPage() {
   return (
@@ -35,7 +36,9 @@ interface Undo {
 }
 
 function ReviewSession() {
-  const mode: Mode = useSearchParams().get('extra') ? 'extra' : 'review';
+  const params = useSearchParams();
+  const songParam = params.get('song');
+  const mode: Mode = params.get('extra') ? 'extra' : songParam ? 'song' : 'review';
   const { data, sentences, sentencesById, isReady, update } = useCitas();
   const { viewMode } = usePreferences();
 
@@ -50,9 +53,11 @@ function ReviewSession() {
     setQueue(
       mode === 'extra'
         ? buildExtraPracticeQueue(data.cards, sentences, 5)
-        : buildQueue(data.cards, sentences, { newPerDay: data.settings.newPerDay + todayBonus(data) }),
+        : mode === 'song'
+          ? buildSongQueue(data.cards, sentences, songParam!)
+          : buildQueue(data.cards, sentences, { newPerDay: data.settings.newPerDay + todayBonus(data) }),
     );
-  }, [isReady, queue, mode, data, sentences]);
+  }, [isReady, queue, mode, songParam, data, sentences]);
 
   const card = queue?.[0] ?? null;
   const sentence = card ? sentencesById.get(card.sentenceId) ?? null : null;
@@ -102,10 +107,11 @@ function ReviewSession() {
   }
 
   return (
-    <Chrome left={queue.length} newLeft={mode === 'review' ? queue.filter(c => !c.firstSeen).length : 0}>
+    <Chrome left={queue.length} newLeft={mode === 'extra' ? 0 : queue.filter(c => !c.firstSeen).length}>
       <Turn
         key={`${sentence.id}-${reviewed}`}
         sentence={sentence}
+        distractors={distractorsFor(sentence, sentences)}
         firstEncounter={!card.firstSeen}
         settings={data.settings}
         detailed={viewMode === 'detailed'}
@@ -135,11 +141,25 @@ function Chrome({ left, newLeft, children }: { left: number; newLeft: number; ch
   );
 }
 
-function speak(text: string) {
+const SPEECH_LANG: Record<string, string> = {
+  Spanish: 'es-ES',
+  French: 'fr-FR',
+  Portuguese: 'pt-BR',
+  Italian: 'it-IT',
+  German: 'de-DE',
+  English: 'en-US',
+};
+
+function speechLangFor(s: Sentence): string {
+  return (s.source.kind === 'song' && s.source.language && SPEECH_LANG[s.source.language]) || 'es-ES';
+}
+
+function speak(text: string, lang: string) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'es-ES';
-  const voice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith('es'));
+  u.lang = lang;
+  const prefix = lang.slice(0, 2);
+  const voice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(prefix));
   if (voice) u.voice = voice;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(u);
@@ -147,6 +167,7 @@ function speak(text: string) {
 
 function Turn({
   sentence,
+  distractors,
   firstEncounter,
   settings,
   detailed,
@@ -154,6 +175,7 @@ function Turn({
   onUndo,
 }: {
   sentence: Sentence;
+  distractors: string[];
   firstEncounter: boolean;
   settings: CitaSettings;
   detailed: boolean;
@@ -168,14 +190,14 @@ function Turn({
   const [showTranslation, setShowTranslation] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
 
-  const playAudio = useCallback(() => speak(filledSentence(sentence)), [sentence]);
+  const playAudio = useCallback(() => speak(filledSentence(sentence), speechLangFor(sentence)), [sentence]);
 
   const check = useCallback(
     (answer: string) => {
       setValue(answer);
       setResult(evaluate(answer, sentence, { strictness: settings.inputStrictness }));
       setPhase('reveal');
-      if (settings.audioMode === 'auto') speak(filledSentence(sentence));
+      if (settings.audioMode === 'auto') speak(filledSentence(sentence), speechLangFor(sentence));
     },
     [sentence, settings],
   );
@@ -224,8 +246,8 @@ function Turn({
   }, [phase, result, hintsUsed, rate]);
 
   const choices = useMemo(
-    () => [sentence.answer, ...sentence.distractors].sort((a, b) => a.localeCompare(b, 'es')),
-    [sentence],
+    () => [sentence.answer, ...distractors].sort((a, b) => a.localeCompare(b, 'es')),
+    [sentence.answer, distractors],
   );
 
   return (
@@ -253,8 +275,18 @@ function Turn({
 
       {(showTranslation || phase === 'reveal') && (
         <div className="mt-4 font-cita-serif text-[13px] italic leading-relaxed text-cita-ink-3">
-          <span className="mr-1.5 not-italic tracking-[0.08em]">translation</span>
-          {sentence.translation}
+          {sentence.translation ? (
+            <>
+              <span className="mr-1.5 not-italic tracking-[0.08em]">translation</span>
+              {sentence.translation}
+            </>
+          ) : (
+            // Song lines analyzed before saving have a translation; others fall back to the word's meaning.
+            <>
+              <span className="mr-1.5 not-italic tracking-[0.08em]">meaning</span>
+              {sentence.gloss}
+            </>
+          )}
         </div>
       )}
 
@@ -289,7 +321,7 @@ function Turn({
         <>
           <div className="mt-4 flex gap-2">
             {!showTranslation && <Hint onClick={translate}>Translate</Hint>}
-            {!showOptions && sentence.distractors.length > 0 && <Hint onClick={options}>Show options</Hint>}
+            {!showOptions && distractors.length > 0 && <Hint onClick={options}>Show options</Hint>}
           </div>
           <div className="mt-auto flex items-center justify-between pt-6 text-[11px] tracking-[0.06em] text-cita-ink-3">
             {onUndo ? (
@@ -331,6 +363,17 @@ function Turn({
             <div className="mt-2 font-cita-serif text-[12px] italic text-cita-ink-3">
               from {sentence.source.title}
               {sentence.source.artist ? ` · ${sentence.source.artist}` : ''}
+              {sentence.source.slug && (
+                <>
+                  {' · '}
+                  <Link
+                    href={`/?song=${encodeURIComponent(sentence.source.slug)}&line=${sentence.source.lineIndex}`}
+                    className="not-italic underline-offset-4 hover:text-cita-ink hover:underline"
+                  >
+                    see it in the song
+                  </Link>
+                </>
+              )}
             </div>
           )}
           <RatingRow className="mt-8" isCorrect={result.isCorrect} hintsUsed={hintsUsed} onRate={rate} />

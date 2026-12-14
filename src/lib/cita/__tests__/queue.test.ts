@@ -75,7 +75,7 @@ describe('buildExtraPracticeQueue', () => {
 describe('buildSongQueue', () => {
   it("returns one song's citas, new or seen, ignoring the budget", () => {
     const all = [song('a', 'cielo', 1, '2026-12-11T00:00:00'), song('b', 'mar', 2, '2026-12-11T00:00:01'), song('x', 'sol', 1, '2026-12-11T00:00:00', 'Other')];
-    const q = buildSongQueue([seen('b', '2026-12-30T00:00:00', yesterday)], all, 'Song', now);
+    const q = buildSongQueue([seen('b', '2026-12-30T00:00:00', yesterday)], all, 'Song', now); // older citas group by title
     expect(ids(q)).toEqual(['a', 'b']);
     expect(q[0].firstSeen).toBeNull();
   });

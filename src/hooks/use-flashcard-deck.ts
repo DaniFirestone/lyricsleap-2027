@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { getLineWordDetails, getVocabularyTriage } from '@/app/actions';
 import type { ExplanationItem, Flashcard, WordDetails } from '@/types/lyricsleap';
 import { useToast } from '@/hooks/use-toast';
@@ -9,6 +9,13 @@ import { buildPrintHash } from '@/lib/url-state';
 import { analytics } from '@/lib/analytics';
 import { makeFlashcard, findLineIndexForTerm } from '@/lib/flashcards';
 import { eqIgnoreCase } from '@/lib/utils';
+import { updateCitas, useCitas } from '@/hooks/use-citas';
+import { addSongCita, removeSongCita, replaceSongCita } from '@/lib/cita/collection';
+import { answerInSentence, filledSentence } from '@/lib/cita/format';
+import { songOf } from '@/lib/cita/queue';
+import { locateInLine, makeSongCita, songKeyFor, type SongCitaInput, type SongInfo } from '@/lib/cita/song-cita';
+import type { Sentence } from '@/lib/cita/types';
+import { getSampleSongSlugByLyrics } from '@/lib/sample-song-slugs';
 
 interface DeckContext {
   lines: string[];
@@ -21,9 +28,25 @@ interface DeckContext {
   lineWordDetails: WordDetails[] | null;
 }
 
+/** A song cita as a card for the deck panel, print and share links. */
+function citaToFlashcard(cita: Sentence): Flashcard {
+  const example = cita.translation ? `${filledSentence(cita)} (${cita.translation})` : filledSentence(cita);
+  return {
+    id: cita.id,
+    term: answerInSentence(cita),
+    translation: cita.gloss || undefined,
+    explanation: !eqIgnoreCase(cita.lemma, cita.answer) ? `From ${cita.lemma}` : '',
+    usageExamples: [example],
+    isEnriched: true,
+  };
+}
+
 /**
- * The flashcard deck and the "Build my deck" sorter: cards, add/remove,
- * the sorter's word list, and printing.
+ * The song's cards and the "Build my deck" sorter. Every word saved from a
+ * song becomes a palabra cita (its lyric line with the word blanked), kept on
+ * the device across songs; the deck shows this song's citas. A word that
+ * can't be found in any line, and cards from shared deck links, stay as
+ * session-only cards as before.
  */
 export function useFlashcardDeck({
   lines,
@@ -36,7 +59,48 @@ export function useFlashcardDeck({
   lineWordDetails,
 }: DeckContext) {
   const { toast } = useToast();
+  /** Session-only cards: shared deck links, old sessions, words not found in a line. */
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  const { data: citaData } = useCitas();
+
+  const song: SongInfo | null = useMemo(() => {
+    if (!originalText.trim()) return null;
+    return {
+      title: contentTitle || 'Untitled song',
+      artist: contentArtist,
+      slug: getSampleSongSlugByLyrics(originalText) ?? undefined,
+      songKey: songKeyFor(originalText),
+      language: currentLanguage,
+    };
+  }, [originalText, contentTitle, contentArtist, currentLanguage]);
+
+  const songCitas = useMemo(
+    () => (song ? citaData.songCitas.filter(c => songOf(c) === song.songKey) : []),
+    [citaData.songCitas, song],
+  );
+  const songCitaTerms = new Set(songCitas.map(c => c.answer.toLowerCase()));
+  const sessionCards = flashcards.filter(fc => !songCitaTerms.has(fc.term.toLowerCase()));
+  /** What the deck panel, print and share show: this song's citas, then session-only cards. */
+  const deckCards = [...songCitas.map(citaToFlashcard), ...sessionCards];
+  const inDeck = (term: string) => deckCards.some(fc => eqIgnoreCase(fc.term, term));
+
+  /** Saves a cita; returns false when the word isn't in the line, so the caller keeps a session card. */
+  const saveCita = (input: Omit<SongCitaInput, 'song'>): Sentence | null => {
+    if (!song) return null;
+    const cita = makeSongCita({ ...input, song });
+    if (!cita) return null;
+    updateCitas(d => addSongCita(d, cita));
+    return cita;
+  };
+
+  /** Where a term first appears in the song (the selected line first), with that line's translation. */
+  const lineFor = (term: string): { line: string; lineIndex: number; lineTranslation: string | null } | null => {
+    const tryIndex = (i: number) =>
+      i >= 0 && i < lines.length && locateInLine(lines[i], term)
+        ? { line: lines[i], lineIndex: i, lineTranslation: getCachedAnalysis(lines[i], currentLanguage)?.lineTranslation ?? null }
+        : null;
+    return (selectedLineIndex !== null ? tryIndex(selectedLineIndex) : null) ?? tryIndex(findLineIndexForTerm(lines, term));
+  };
   const [showTriageModal, setShowTriageModal] = useState<boolean>(false);
   const [isLoadingTriage, setIsLoadingTriage] = useState<boolean>(false);
   const [triageVocabulary, setTriageVocabulary] = useState<string[] | null>(null);
@@ -46,12 +110,7 @@ export function useFlashcardDeck({
   const [isCreatingFlashcards, setIsLoadingCreatingFlashcards] = useState<boolean>(false);
 
   const handleAddToFlashcards = (item: ExplanationItem) => {
-    const newFlashcard = makeFlashcard({
-      term: item.term,
-      explanation: item.explanation,
-      usageExamples: item.usageExamples,
-    });
-    if (flashcards.find(fc => eqIgnoreCase(fc.term, item.term))) {
+    if (inDeck(item.term)) {
       toast({ title: "Already Added", description: `"${item.term}" is already in your flashcards.`});
       return;
     }
@@ -61,16 +120,46 @@ export function useFlashcardDeck({
       song_title: contentTitle
     });
 
-    setFlashcards(prev => [...prev, newFlashcard]);
+    const at = lineFor(item.term);
+    if (at && saveCita({ term: item.term, explanation: item.explanation, ...at })) return;
+    setFlashcards(prev => [...prev, makeFlashcard({
+      term: item.term,
+      explanation: item.explanation,
+      usageExamples: item.usageExamples,
+    })]);
   };
-  
+
   const handleQuickAddToFlashcards = async (term: string) => {
-    if (flashcards.find(fc => eqIgnoreCase(fc.term, term))) {
+    if (inDeck(term)) {
         toast({ title: "Already Added", description: `"${term}" is already in your flashcards.` });
         return;
     }
 
     const loaded = lineWordDetails?.find(d => eqIgnoreCase(d.word, term));
+    const at = lineFor(term);
+    const citaFrom = (details?: WordDetails) => ({
+      term,
+      translation: details?.translation,
+      rootWord: details?.rootWord,
+      partOfSpeech: details?.partOfSpeech,
+      ...at!,
+    });
+
+    if (at) {
+      const cita = saveCita(citaFrom(loaded));
+      if (cita) {
+        if (loaded) return;
+        const result = await getLineWordDetails({ terms: [term], language: currentLanguage, context: at.line });
+        const details = 'error' in result ? null : result.details?.[0];
+        if (details && song) {
+          const filled = makeSongCita({ ...citaFrom(details), song });
+          if (filled) updateCitas(d => replaceSongCita(d, { ...filled, id: cita.id, createdAt: cita.createdAt }));
+        }
+        return;
+      }
+    }
+
+    // Not found in a line: a session-only card, as before.
     const line = selectedLineIndex !== null ? lines[selectedLineIndex] : undefined;
     const cardFor = (details?: WordDetails) => makeFlashcard({
       term,
@@ -79,12 +168,9 @@ export function useFlashcardDeck({
       line,
       lineTranslation: selectedLineTranslation,
     });
-
     const newFlashcard = cardFor(loaded);
     setFlashcards(prev => [...prev, newFlashcard]);
-
     if (loaded) return;
-
     const result = await getLineWordDetails({ terms: [term], language: currentLanguage, context: line });
     const details = 'error' in result ? null : result.details?.[0];
     if (details) {
@@ -97,27 +183,30 @@ export function useFlashcardDeck({
 
 
   const handleRemoveFlashcard = (id: string) => {
+    if (songCitas.some(c => c.id === id)) updateCitas(d => removeSongCita(d, id));
     setFlashcards(prev => prev.filter(card => card.id !== id));
   };
 
   /** Add/remove buttons show "In your deck" instead of a toast; clicking again removes the card. */
-  const deckTerms = new Set(flashcards.map(fc => fc.term.toLowerCase()));
+  const deckTerms = new Set(deckCards.map(fc => fc.term.toLowerCase()));
   const handleRemoveFlashcardByTerm = (term: string) => {
+    const ids = songCitas.filter(c => eqIgnoreCase(c.answer, term) || eqIgnoreCase(answerInSentence(c), term)).map(c => c.id);
+    if (ids.length) updateCitas(d => ids.reduce(removeSongCita, d));
     setFlashcards(prev => prev.filter(card => !eqIgnoreCase(card.term, term)));
   };
   
   const handlePrintFlashcards = () => {
-    if (flashcards.length === 0) {
+    if (deckCards.length === 0) {
       toast({ title: "No Flashcards", description: "Please add some flashcards to your deck first.", variant: "destructive" });
       return;
     }
 
     analytics.printAction('flashcards', contentTitle, {
-      card_count: flashcards.length
+      card_count: deckCards.length
     });
 
     const flashcardsToPrintData = {
-      flashcards: flashcards,
+      flashcards: deckCards,
       title: contentTitle,
       artist: contentArtist,
     };
@@ -159,8 +248,8 @@ export function useFlashcardDeck({
 
     analytics.featureUsed('build_deck', { song_title: contentTitle });
 
-    const inDeck = new Set(flashcards.map(fc => fc.term.toLowerCase()));
-    const notes = collectSongNotes().filter(n => !inDeck.has(n.term.toLowerCase()));
+    const inDeckNow = new Set(deckCards.map(fc => fc.term.toLowerCase()));
+    const notes = collectSongNotes().filter(n => !inDeckNow.has(n.term.toLowerCase()));
     setTriageNotes(new Map(notes.map(n => [n.term.toLowerCase(), n])));
 
     setIsLoadingTriage(true);
@@ -179,7 +268,7 @@ export function useFlashcardDeck({
 
     const noteTerms = new Set(notes.map(n => n.term.toLowerCase()));
     const uniqueWords = words
-      .filter(item => !inDeck.has(item.term.toLowerCase()) && !noteTerms.has(item.term.toLowerCase()))
+      .filter(item => !inDeckNow.has(item.term.toLowerCase()) && !noteTerms.has(item.term.toLowerCase()))
       .filter((item, idx, arr) => arr.findIndex(i => eqIgnoreCase(i.term, item.term)) === idx)
       .sort((a, b) => a.term.localeCompare(b.term));
 
@@ -207,9 +296,7 @@ export function useFlashcardDeck({
       return;
     }
 
-    const wordsToAdd = unknownWords.filter(term =>
-      !flashcards.find(fc => eqIgnoreCase(fc.term, term))
-    );
+    const wordsToAdd = unknownWords.filter(term => !inDeck(term));
 
     if (wordsToAdd.length === 0) {
       toast({ title: "No New Flashcards", description: "All selected unknown words are already in your deck." });
@@ -222,16 +309,27 @@ export function useFlashcardDeck({
 
     const wordsToFetchDetailsFor: string[] = [];
     const newFlashcards: Flashcard[] = [];
+    let citaCount = 0;
+
+    /** A cita when the word is in a line, else a session card. */
+    const add = (term: string, fields: { translation?: string; rootWord?: string; partOfSpeech?: string; explanation?: string; usageExamples?: string[] }) => {
+      const at = lineFor(term);
+      if (at && saveCita({ term, ...fields, ...at })) {
+        citaCount++;
+        return;
+      }
+      newFlashcards.push(makeFlashcard({ term, ...fields, ...lineContextFor(term) }));
+    };
 
     wordsToAdd.forEach(term => {
       const note = triageNotes.get(term.toLowerCase());
       if (note) {
-        newFlashcards.push(makeFlashcard({ term, explanation: note.explanation, usageExamples: note.usageExamples, ...lineContextFor(term) }));
+        add(term, { explanation: note.explanation, usageExamples: note.usageExamples });
         return;
       }
       const detail = triageVocabularyDetails?.find(d => d.word === term);
       if (detail) {
-        newFlashcards.push(makeFlashcard({ term, translation: detail.translation, rootWord: detail.rootWord, ...lineContextFor(term) }));
+        add(term, { translation: detail.translation, rootWord: detail.rootWord, partOfSpeech: detail.partOfSpeech });
       } else {
         wordsToFetchDetailsFor.push(term);
       }
@@ -243,19 +341,18 @@ export function useFlashcardDeck({
       if ('error' in result) continue;
       result.details.forEach((details, index) => {
         if (!details) return;
-        const term = batch[index];
-        newFlashcards.push(makeFlashcard({ term, translation: details.translation, rootWord: details.rootWord, ...lineContextFor(term) }));
+        add(batch[index], { translation: details.translation, rootWord: details.rootWord, partOfSpeech: details.partOfSpeech });
       });
     }
 
-    const successfulCount = newFlashcards.length;
+    const successfulCount = newFlashcards.length + citaCount;
     const errorCount = wordsToAdd.length - successfulCount;
 
     if (successfulCount > 0) {
-      setFlashcards(prev => [...prev, ...newFlashcards]);
+      if (newFlashcards.length) setFlashcards(prev => [...prev, ...newFlashcards]);
       toast({
-        title: "Flashcards Added!",
-        description: `${successfulCount} new flashcards created. ${errorCount > 0 ? `${errorCount} words failed.` : ''}`,
+        title: `${successfulCount} saved to palabra cita`,
+        description: `They'll come up in your daily review.${errorCount > 0 ? ` ${errorCount} words failed.` : ''}`,
       });
     } else if (errorCount > 0) {
       toast({
@@ -268,8 +365,12 @@ export function useFlashcardDeck({
   };
 
   return {
-    flashcards,
+    /** This song's citas plus session-only cards. */
+    flashcards: deckCards,
+    /** Session-only cards; restoring a session or importing a shared deck sets these. */
     setFlashcards,
+    sessionCardCount: sessionCards.length,
+    songKey: song?.songKey ?? null,
     deckTerms,
     isCreatingFlashcards,
     handleAddToFlashcards,
