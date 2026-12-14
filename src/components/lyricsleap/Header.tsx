@@ -10,6 +10,7 @@ import { Label } from '../ui/label';
 import { Separator } from '../ui/separator';
 import { usePreferences } from '@/contexts/PreferencesContext';
 import { useToast } from '@/hooks/use-toast';
+import { CitaHeaderLink } from '@/components/cita/CitaHeaderLink';
 
 interface LyricsLeapHeaderProps {
   onRestart?: () => void;
@@ -68,6 +69,8 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                 )}
               </Link>
             </nav>
+
+            <CitaHeaderLink />
 
             <Popover>
               <PopoverTrigger asChild>

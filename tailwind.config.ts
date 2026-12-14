@@ -12,8 +12,30 @@ export default {
         body: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         headline: ['Space Grotesk', 'Inter', 'sans-serif'],
         code: ['ui-monospace', 'SFMono-Regular', 'monospace'],
+        // palabra cita (/cita): serif carries the Spanish, sans the UI chrome.
+        'cita-serif': ['var(--cita-font-serif)'],
+        'cita-sans': ['var(--cita-font-sans)'],
       },
       colors: {
+        // palabra cita's paper palette; the variables live under .cita-theme in globals.css.
+        cita: {
+          ink: 'var(--cita-ink)',
+          'ink-2': 'var(--cita-ink-2)',
+          'ink-3': 'var(--cita-ink-3)',
+          paper: 'var(--cita-paper)',
+          'paper-2': 'var(--cita-paper-2)',
+          rule: 'var(--cita-rule)',
+          'rule-2': 'var(--cita-rule-2)',
+          success: 'var(--cita-success)',
+          'success-bg': 'var(--cita-success-bg)',
+          'success-border': 'var(--cita-success-border)',
+          error: 'var(--cita-error)',
+          'error-bg': 'var(--cita-error-bg)',
+          'error-border': 'var(--cita-error-border)',
+          info: 'var(--cita-info)',
+          'info-bg': 'var(--cita-info-bg)',
+          'info-border': 'var(--cita-info-border)',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {
