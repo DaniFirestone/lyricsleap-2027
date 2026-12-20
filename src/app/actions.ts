@@ -12,7 +12,6 @@ import { analyzeSongChunk as analyzeSongChunkFlowFn, type AnalyzeSongChunkInput,
 import { aiErrorMessage } from "@/ai/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Resend } from 'resend';
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
 
 // Cached flow wrappers
@@ -36,41 +35,15 @@ interface FeedbackData {
 
 export async function submitFeedback(data: FeedbackData): Promise<{ success: boolean; error?: string }> {
     try {
-        // 1. Save to Firestore immediately.
+        // Saved to Firestore only; the admin sees new feedback as a badge in /admin.
         await addDoc(collection(db, "feedback"), {
             ...data,
             submittedAt: serverTimestamp(),
         });
-        
-        // The primary action (saving to DB) was successful.
-        // Now, attempt to send the email in the background without making the user wait.
-        if (process.env.RESEND_API_KEY && process.env.FEEDBACK_EMAIL_TO) {
-            try {
-                const resend = new Resend(process.env.RESEND_API_KEY);
-                await resend.emails.send({
-                    from: 'lyricsleapfeedback@daniellefirestone.com',
-                    to: process.env.FEEDBACK_EMAIL_TO,
-                    subject: 'New Feedback from LyricsLeap!',
-                    html: `
-                        <h1>New Feedback Received</h1>
-                        <p><strong>Name:</strong> ${data.name || 'Not provided'}</p>
-                        <p><strong>Email:</strong> ${data.email || 'Not provided'}</p>
-                        <hr>
-                        <p><strong>Message:</strong></p>
-                        <p>${data.message}</p>
-                    `,
-                });
-            } catch (emailError) {
-                // If email fails, just log it. The user doesn't need to know.
-                console.error("Resend email failed to send:", emailError);
-            }
-        }
-        
-        // Return success since the data was saved to the database.
+
         return { success: true };
 
     } catch (error) {
-        // This will only catch errors from Firestore now.
         console.error("Error submitting feedback to Firestore:", error);
         const errorMessage = error instanceof Error ? error.message : "An unknown error occurred saving to the database.";
         return { success: false, error: errorMessage };
