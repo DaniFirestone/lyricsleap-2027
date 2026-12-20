@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { ScrollText } from 'lucide-react';
+import { MessageSquare, ScrollText } from 'lucide-react';
 import { getAdmin } from '@/lib/admin-auth';
 import { AdminSignIn } from '@/components/admin/AdminSignIn';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { FeedbackCountBadge } from '@/components/admin/FeedbackCountBadge';
+import { countNewFeedback } from '@/lib/admin-feedback';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export const dynamic = 'force-dynamic';
@@ -11,11 +13,27 @@ export default async function AdminPage() {
   const admin = await getAdmin();
   if (!admin) return <AdminSignIn />;
 
+  const newFeedback = await countNewFeedback(admin.uid);
   return (
-    <AdminShell admin={admin}>
+    <AdminShell admin={admin} newFeedback={newFeedback}>
       <main className="container mx-auto max-w-7xl flex-grow p-4 sm:p-8">
         <h1 className="mb-6 text-3xl font-bold font-headline">Admin</h1>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Link href="/admin/feedback">
+            <Card className="h-full transition-colors hover:border-primary/40">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <MessageSquare className="h-5 w-5 text-primary" /> Feedback
+                  <FeedbackCountBadge count={newFeedback} />
+                </CardTitle>
+                <CardDescription>
+                  {newFeedback > 0
+                    ? `${newFeedback} new since you last looked.`
+                    : 'Messages visitors send from the About page.'}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
           <Link href="/admin/audit">
             <Card className="h-full transition-colors hover:border-primary/40">
               <CardHeader>

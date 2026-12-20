@@ -35,7 +35,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - Route segments:
   - `about/` — about/marketing page
   - `api/` — Next.js route handlers (`api/admin/session` signs the admin in/out)
-  - `admin/` — admin-only area (Google sign-in, allowlist in `ADMIN_EMAILS`); `admin/audit` is the AI call log. `audit/` redirects there. Every admin page/route checks `getAdmin()` from `src/lib/admin-auth.ts` on the server; visitors never sign in.
+  - `admin/` — admin-only area (Google sign-in, allowlist in `ADMIN_EMAILS`); `admin/audit` is the AI call log; `admin/feedback` lists visitor feedback (`src/lib/admin-feedback.ts`), and the admin nav shows a badge for feedback newer than `admin_state/{uid}.feedbackSeenAt`. `audit/` redirects there. Every admin page/route checks `getAdmin()` from `src/lib/admin-auth.ts` on the server; visitors never sign in.
   - `print-song/`, `print-flashcards/` — print-optimized routes
   - `s/[slug]` — share links for sample songs
   - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header's `CitaHeaderLink` shows the p·c mark and the count due.
@@ -91,6 +91,7 @@ Types for flashcards, AI explanation outputs, word details.
 5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a line that failed or expired from the session cache is re-queued with `reanalyze` (same request, so the server answers from its cache). Hover and neighbor prefetch never call flows directly; only a click that the analysis can't serve in 12s falls back to a single-line `analyzeSongChunk` call, so every line's answer comes from the same flow. Show Translation and Print read line translations from the analysis and translate only the missing lines. Server actions cache in Firestore.
 6. **Analytics** — `analytics.featureUsed(...)` calls throughout `HomePageClient.tsx` track flashcard adds, song loads, etc.
 7. **Admin `/admin/audit`** — browsable table of recent AI invocations (inputs, outputs, env, time and cost) for debugging prompts, behind the admin sign-in.
+8. **Feedback** — the About page form saves to Firestore `feedback` (no email is sent); new messages show as a count badge in `/admin` until `/admin/feedback` is opened.
 
 ## AI Flow Pattern
 
