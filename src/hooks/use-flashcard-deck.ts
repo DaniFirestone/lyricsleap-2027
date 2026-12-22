@@ -15,7 +15,6 @@ import { answerInSentence, filledSentence } from '@/lib/cita/format';
 import { songOf } from '@/lib/cita/queue';
 import { locateInLine, makeSongCita, songKeyFor, type SongCitaInput, type SongInfo } from '@/lib/cita/song-cita';
 import type { Sentence } from '@/lib/cita/types';
-import { getSampleSongSlugByLyrics } from '@/lib/sample-song-slugs';
 
 interface DeckContext {
   lines: string[];
@@ -23,6 +22,8 @@ interface DeckContext {
   currentLanguage: string;
   contentTitle: string;
   contentArtist?: string;
+  /** Slug of the song, when it has a share link. */
+  songSlug?: string;
   selectedLineIndex: number | null;
   selectedLineTranslation: string | null;
   lineWordDetails: WordDetails[] | null;
@@ -54,6 +55,7 @@ export function useFlashcardDeck({
   currentLanguage,
   contentTitle,
   contentArtist,
+  songSlug,
   selectedLineIndex,
   selectedLineTranslation,
   lineWordDetails,
@@ -68,11 +70,11 @@ export function useFlashcardDeck({
     return {
       title: contentTitle || 'Untitled song',
       artist: contentArtist,
-      slug: getSampleSongSlugByLyrics(originalText) ?? undefined,
+      slug: songSlug,
       songKey: songKeyFor(originalText),
       language: currentLanguage,
     };
-  }, [originalText, contentTitle, contentArtist, currentLanguage]);
+  }, [originalText, contentTitle, contentArtist, songSlug, currentLanguage]);
 
   const songCitas = useMemo(
     () => (song ? citaData.songCitas.filter(c => songOf(c) === song.songKey) : []),

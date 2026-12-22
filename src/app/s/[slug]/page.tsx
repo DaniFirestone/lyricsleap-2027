@@ -1,15 +1,20 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { SAMPLE_SONGS_BY_SLUG } from '@/lib/sample-song-slugs';
+import { SAMPLE_SONGS_BY_SLUG, type SampleSongRecord } from '@/lib/sample-song-slugs';
+import { findPublishedSong } from '@/lib/library/library-store';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+async function findSong(slug: string): Promise<SampleSongRecord | null> {
+  return SAMPLE_SONGS_BY_SLUG[slug] ?? (await findPublishedSong(slug).catch(() => null));
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const song = SAMPLE_SONGS_BY_SLUG[slug];
+  const song = await findSong(slug);
   if (!song) {
     return {
       title: 'Song not found',

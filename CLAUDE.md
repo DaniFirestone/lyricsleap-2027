@@ -37,7 +37,8 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
   - `api/` — Next.js route handlers (`api/admin/session` signs the admin in/out)
   - `admin/` — admin-only area (Google sign-in, allowlist in `ADMIN_EMAILS`); `admin/audit` is the AI call log; `admin/feedback` lists visitor feedback (`src/lib/admin-feedback.ts`), and the admin nav shows a badge for feedback newer than `admin_state/{uid}.feedbackSeenAt`. `audit/` redirects there. Every admin page/route checks `getAdmin()` from `src/lib/admin-auth.ts` on the server; visitors never sign in.
   - `print-song/`, `print-flashcards/` — print-optimized routes
-  - `s/[slug]` — share links for sample songs
+  - `admin/songs` — the song library: add, edit, preview, publish, unpublish, delete (actions in `admin/songs/actions.ts`, form in `src/components/admin/SongEditor.tsx`)
+  - `s/[slug]` — share links for sample and library songs
   - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header's `CitaHeaderLink` shows the p·c mark and the count due.
 
 ### `src/ai/`
@@ -70,7 +71,9 @@ Word details live in one place: the popover on the word in the lyrics. Word-by-W
 - `use-cita-sync.ts` — syncs that copy with the admin account (`CitaSync` in the root layout starts it). Visitors get no account (`citaAccount()` returns null) and stay device-only. For the admin: on load, 3s after each change, and when the tab comes back.
 
 ### `src/lib/`
-- `sample-song-slugs.ts` — **the one sample-song list** (slug → song from `src/data/sample-songs.ts`). Share links, the start screen, prewarm and the eval read it; add a new sample song here.
+- `sample-song-slugs.ts` — **the one sample-song list** (slug → song from `src/data/sample-songs.ts`). Share links, the start screen, prewarm and the eval read it; add a built-in song here (or, without a deploy, in `/admin/songs`).
+- `library/` — **song library**, songs the admin publishes without a deploy: `library-song.ts` (types, validation, slugs; client-safe) and `library-store.ts` (server-only, Firestore `songs/{slug}`). The slug never changes, so share links and citas survive edits. Visitors get only published songs (`listPublishedSongs` sends titles without lyrics, `openLibrarySong` the lyrics); a draft opens at `/?song=<slug>` only for the signed-in admin, which is the preview. Publishing saves the song's analysis for good (`keepCached`); deleting also removes its lyrics from `ai_cache` and `ai_audit_logs`. Publish only cleared lyrics (own, with permission, public domain).
+- `languages.ts` — languages text can be filed under (paste box, library).
 - `song-tokenize.ts` — `normalizeText`, `splitLines`, `splitWords`, `segmentLine`, `wordKey`, `uniqueLines`. **Single source for line/word splitting**; the reading view and AI calls must agree on word indexes.
 - `song-analysis.ts` / `song-analysis-runner.ts` — plan analysis chunks (repeated lines once, Spanish function words from `spanish-function-words.ts`), run them in the background with click-to-prioritize, and write each line into the session line cache.
 - `ai-cache.ts` — `withCache(name, ttl, fn)`: in-memory + Firestore `ai_cache` (shared by all users), audit log in `ai_audit_logs`. Skips Firestore locally when no Google credentials are set.
@@ -114,7 +117,7 @@ When adding a flow, follow this pattern exactly. Keep prompts terse and structur
 ## Testing & Quality
 
 - Vitest unit tests (`npm test`) cover tokenizing, caching, song analysis planning and the runner, schemas and error mapping, and palabra cita. No component or e2e tests.
-- `sync-store.emulator.test.ts` runs only against the Firestore emulator: `firebase emulators:exec --only firestore --project demo-cita "npx vitest run sync-store"` (firebase-tools isn't a dependency; install it anywhere).
+- `*.emulator.test.ts` (cita sync, song library) run only against the Firestore emulator: `firebase emulators:exec --only firestore --project demo-cita "npx vitest run emulator"` (firebase-tools isn't a dependency; install it anywhere).
 - To click through the app without spending tokens, point `ANTHROPIC_BASE_URL` at a small fake server and run `npm run build && npx next start`.
 - `npm run lint` is currently broken (missing `next/typescript` config) — worth fixing, but existing diffs don't block on it.
 - When touching an AI flow, also update any caller in `HomePageClient.tsx` / components that reads the changed fields.

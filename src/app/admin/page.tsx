@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { MessageSquare, ScrollText } from 'lucide-react';
+import { MessageSquare, Music, ScrollText } from 'lucide-react';
 import { getAdmin } from '@/lib/admin-auth';
 import { AdminSignIn } from '@/components/admin/AdminSignIn';
 import { AdminShell } from '@/components/admin/AdminShell';
@@ -19,6 +19,16 @@ export default async function AdminPage() {
       <main className="container mx-auto max-w-7xl flex-grow p-4 sm:p-8">
         <h1 className="mb-6 text-3xl font-bold font-headline">Admin</h1>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Link href="/admin/songs">
+            <Card className="h-full transition-colors hover:border-primary/40">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Music className="h-5 w-5 text-primary" /> Songs
+                </CardTitle>
+                <CardDescription>Add songs to the start screen, edit them, or take them down.</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
           <Link href="/admin/feedback">
             <Card className="h-full transition-colors hover:border-primary/40">
               <CardHeader>

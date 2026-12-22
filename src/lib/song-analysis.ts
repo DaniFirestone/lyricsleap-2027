@@ -8,7 +8,7 @@
 
 import type { AIExplanation, WordDetails } from '@/types/lyricsleap';
 import type { AnalyzeSongChunkInput, AnalyzedLine } from '@/ai/flows/analyze-song-chunk-flow';
-import { splitWords, uniqueLines, wordKey } from '@/lib/song-tokenize';
+import { normalizeText, splitLines, splitWords, uniqueLines, wordKey } from '@/lib/song-tokenize';
 import { lookupFunctionWord } from '@/lib/spanish-function-words';
 import { guessStandardForm } from '@/lib/spanish-slang';
 
@@ -89,6 +89,12 @@ export function planSongAnalysis(lines: string[], language: string, chunkSize = 
     i += size;
   }
   return chunks;
+}
+
+/** How a song's text becomes lines and chunks. The reading view and the library's saved translations must agree on this. */
+export function planSong(text: string, language: string): { lines: string[]; songText: string; chunks: PlannedChunk[] } {
+  const lines = splitLines(normalizeText(text));
+  return { lines, songText: lines.join('\n'), chunks: planSongAnalysis(lines, language) };
 }
 
 /** The request for one chunk. */
