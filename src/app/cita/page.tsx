@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { PageMark } from '@/components/cita/PageMark';
+import { CitaAccountStatus } from '@/components/cita/CitaAccountStatus';
 import { useCitas } from '@/hooks/use-citas';
 import { addTodayBonus, hasStarted, todayBonus } from '@/lib/cita/collection';
 import { greetingFor, untilLabel } from '@/lib/cita/format';
@@ -48,9 +49,12 @@ export default function CitaHomePage() {
     <main className="flex min-h-[80vh] flex-col">
       <header className="flex items-center justify-between">
         <PageMark />
-        <Link href="/cita/library" className="text-[12px] tracking-[0.06em] text-cita-ink-2 hover:text-cita-ink">
-          library
-        </Link>
+        <span className="flex items-center gap-5">
+          <CitaAccountStatus />
+          <Link href="/cita/library" className="text-[12px] tracking-[0.06em] text-cita-ink-2 hover:text-cita-ink">
+            library
+          </Link>
+        </span>
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center text-center">

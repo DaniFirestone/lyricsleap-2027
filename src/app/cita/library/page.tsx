@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { Dots } from '@/components/cita/Dots';
 import { PageMark } from '@/components/cita/PageMark';
+import { CitaAccountStatus } from '@/components/cita/CitaAccountStatus';
 import { usePreferences } from '@/contexts/PreferencesContext';
 import { useCitas } from '@/hooks/use-citas';
 import { agoLabel, dueLabel } from '@/lib/cita/format';
@@ -36,7 +37,7 @@ export default function CitaLibraryPage() {
           <PageMark size="sm" />
         </Link>
         <span>library</span>
-        <span className="w-6" />
+        <CitaAccountStatus />
       </header>
 
       <div className="mx-auto w-full max-w-[640px] pt-6">

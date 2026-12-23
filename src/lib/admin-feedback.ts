@@ -14,6 +14,8 @@ export interface FeedbackItem {
   message: string;
   name?: string;
   email?: string;
+  /** Set for special messages, e.g. a palabra cita account request. */
+  kind?: string;
   /** ms since epoch; 0 when the server timestamp is missing. */
   submittedAt: number;
 }
@@ -57,6 +59,7 @@ export function toFeedbackItem(id: string, data: Record<string, unknown>): Feedb
     message: typeof data.message === 'string' ? data.message : '',
     name: typeof data.name === 'string' && data.name ? data.name : undefined,
     email: typeof data.email === 'string' && data.email ? data.email : undefined,
+    kind: typeof data.kind === 'string' && data.kind ? data.kind : undefined,
     submittedAt,
   };
 }

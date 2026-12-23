@@ -16,10 +16,9 @@ import {
 } from '@/lib/cita/sync';
 
 /**
- * Keeps the device copy of palabra cita in step with the admin account.
- * Visitors have no account, so for them this checks once and stops. For the
- * admin it syncs on load, a few seconds after each change, and when the tab
- * comes back into view.
+ * Keeps the device copy of palabra cita in step with the signed-in account
+ * (the admin or a beta tester). Signed out, nothing is sent. Signed in, it
+ * syncs on load, a few seconds after each change, and when the tab comes back.
  */
 
 const SYNC_STATE_KEY = 'lyricsleap:citas:sync:v1';
@@ -133,31 +132,52 @@ export function syncCitasNow(): Promise<void> {
   return running;
 }
 
+let wired = false;
 let started = false;
+
+/** Sync after each change and when the tab comes back. Wired once, for the first account. */
+function wireListeners() {
+  if (wired) return;
+  wired = true;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  subscribeCitas(() => {
+    if (applyingRemote || !status.account) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void syncCitasNow(), DEBOUNCE_MS);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void syncCitasNow();
+  });
+}
+
+/**
+ * Asks the server who is signed in and syncs if someone is. Called on load,
+ * when entering palabra cita, and right after signing in or out.
+ */
+export async function refreshCitaAccount(): Promise<CitaAccount> {
+  if (typeof window === 'undefined') return null;
+  started = true;
+  try {
+    const account = await citaAccount();
+    const changed = account?.uid !== status.account?.uid;
+    if (changed || status.account === undefined) setStatus({ account, phase: 'idle', error: null, lastSyncedAt: changed ? null : status.lastSyncedAt });
+    if (account) {
+      wireListeners();
+      void syncCitasNow();
+    }
+    return account;
+  } catch (err) {
+    console.debug('[cita-sync] account check failed', err);
+    if (status.account === undefined) setStatus({ account: null });
+    return status.account ?? null;
+  }
+}
 
 /** Starts syncing for this tab. Safe to call more than once. */
 export function startCitaSync() {
   if (started || typeof window === 'undefined') return;
   started = true;
-  citaAccount()
-    .then(account => {
-      setStatus({ account });
-      if (!account) return;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      subscribeCitas(() => {
-        if (applyingRemote) return;
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => void syncCitasNow(), DEBOUNCE_MS);
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') void syncCitasNow();
-      });
-      void syncCitasNow();
-    })
-    .catch(err => {
-      console.debug('[cita-sync] account check failed', err);
-      setStatus({ account: null });
-    });
+  void refreshCitaAccount();
 }
 
 function subscribe(listener: () => void) {
