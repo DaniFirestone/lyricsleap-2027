@@ -124,6 +124,37 @@
   color: #555;
 }
 
+/* Practice sheet: starts on its own page, with room to write. */
+.song-sheet-practice {
+  margin-top: 3em;
+  padding-top: 2em;
+  border-top: 0.75pt solid #999;
+  break-before: page;
+}
+
+.song-sheet-practice .song-sheet-pair,
+.song-sheet-practice .song-sheet-single {
+  padding: 0.3em 0;
+}
+
+.song-sheet-blank {
+  white-space: nowrap;
+}
+
+.song-sheet-blank small {
+  font-size: 0.75em;
+  color: #555;
+}
+
+.song-sheet-blank > span {
+  display: inline-block;
+  max-width: 85%;
+  height: 1.2em;
+  margin-left: 0.15em;
+  border-bottom: 0.75pt solid #000;
+  vertical-align: -0.15em;
+}
+
 /* Phone preview: English under each line. Paper is always side by side. */
 @media screen and (max-width: 640px) {
   .song-sheet {
@@ -178,5 +209,11 @@
     margin: 0;
     padding: 0 10mm;
     border: 0;
+  }
+
+  .song-sheet-practice {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 }

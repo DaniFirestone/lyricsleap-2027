@@ -6,7 +6,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { readPrintHash } from '@/lib/url-state';
-import { PRINT_PREPARING_HASH, printDocumentTitle, toVerses, type SongPrintData } from '@/lib/print-song';
+import { PRINT_PREPARING_HASH, printDocumentTitle, toPractice, toVerses, type SongPrintData } from '@/lib/print-song';
 
 /** Keeps the sheet across a reload once the data is out of the address. */
 const STORAGE_KEY = 'lyricsleap:print-song';
@@ -49,6 +49,7 @@ export default function PrintSongPage() {
   const [sheet, setSheet] = useState<SheetState>('loading');
   const [textSize, setTextSize] = useState<TextSize>('medium');
   const [showExtras, setShowExtras] = useState(true);
+  const [showPractice, setShowPractice] = useState(false);
 
   useEffect(() => {
     const load = () => setSheet(readSheet());
@@ -96,6 +97,7 @@ export default function PrintSongPage() {
 
   const notes = sheet.notes ?? [];
   const words = sheet.words ?? [];
+  const practice = toPractice(verses, sheet.practiceWords ?? []);
   const hasExtras = notes.length > 0 || words.length > 0;
   const extrasLabel = [notes.length > 0 && 'slang notes', words.length > 0 && 'saved words'].filter(Boolean).join(' and ');
 
@@ -122,15 +124,10 @@ export default function PrintSongPage() {
               ))}
             </ToggleGroup>
             {hasExtras && (
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={showExtras}
-                  onChange={(e) => setShowExtras(e.target.checked)}
-                  className="h-4 w-4"
-                />
-                Include {extrasLabel}
-              </label>
+              <Option checked={showExtras} onChange={setShowExtras}>{extrasLabel[0].toUpperCase() + extrasLabel.slice(1)}</Option>
+            )}
+            {practice && (
+              <Option checked={showPractice} onChange={setShowPractice}>Practice sheet</Option>
             )}
           </div>
           <Button onClick={() => window.print()} className="w-full shadow-none hover:shadow-none sm:w-auto">
@@ -200,11 +197,64 @@ export default function PrintSongPage() {
           </section>
         )}
 
+        {practice && showPractice && (
+          <section className="song-sheet-practice">
+            <h2 className="song-sheet-title" dir="auto">{sheet.title || 'Song lyrics'}</h2>
+            <p className="song-sheet-artist">Practice: write in the missing words</p>
+            {practice.verses.map((verse) => (
+              <div
+                key={verse[0].line.number}
+                className={verse.length <= KEEP_TOGETHER_LINES ? 'song-sheet-verse song-sheet-keep' : 'song-sheet-verse'}
+              >
+                {verse.map(({ line, parts }) => (
+                  <div key={line.number} className={sheet.translatedLines ? 'song-sheet-pair' : 'song-sheet-single'}>
+                    <p dir="auto">
+                      {parts.map((part, i) =>
+                        typeof part === 'string' ? part : (
+                          <span key={i} className="song-sheet-blank">
+                            <small>{part.blank}</small>
+                            <span style={{ width: `${Math.min(10 + part.wordCount * 14, 45)}mm` }} />
+                          </span>
+                        ),
+                      )}
+                    </p>
+                    {sheet.translatedLines && <p className="song-sheet-english">{line.translation}</p>}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div className="song-sheet-extras">
+              <h2>Answers</h2>
+              <dl className="song-sheet-words">
+                {practice.answers.map(({ answer, translation }, i) => (
+                  <div key={i} className="song-sheet-keep">
+                    <dt dir="auto">{i + 1}. {answer}</dt>
+                    <dd>{translation}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+        )}
+
         <p className="song-sheet-credit">
           {sheet.translatedLines && 'Translated with AI, so it may not be perfect. '}Made with lyricsleap.com
         </p>
       </main>
     </div>
+  );
+}
+
+function Option({ checked, onChange, children }: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4" />
+      <span>{children}</span>
+    </label>
   );
 }
 
