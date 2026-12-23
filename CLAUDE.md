@@ -41,7 +41,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
   - `admin/songs` — the song library: add, edit, preview, publish, unpublish, delete (actions in `admin/songs/actions.ts`, form in `src/components/admin/SongEditor.tsx`)
   - `suggest/` — public "Suggest a song" form; saves a waiting song for `/admin/songs`
   - `s/[slug]` — share links for sample and library songs
-  - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header's `CitaHeaderLink` shows the p·c mark and the count due.
+  - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header calls it "Flashcards" (`CitaHeaderLink`), with the count due once the learner has started (`hasStarted`); the nav in `Header.tsx` also links the separate verbs site, verbs.lyricsleap.com.
 
 ### `src/ai/`
 - `client.ts` — `callClaude(system, prompt, zodSchema, options)`: structured outputs (`output_config` JSON schema), model tiers (`fast` = Claude Haiku 5.5 with thinking off, `rich` = Sonnet 5.6 at low effort, whose thinking can't be turned off; override with `AI_MODEL_FAST` / `AI_MODEL_RICH`), SDK retries, `AIError` + `aiErrorMessage` for plain UI errors.
