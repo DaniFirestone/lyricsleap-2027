@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LyricsLeapHeader } from '@/components/lyricsleap/Header';
-import { Button } from '@/components/ui/button';
+import { FlatLink } from '@/components/lyricsleap/FlatLink';
+import { PROMO_POSTER as POSTER, PROMO_VIDEO as VIDEO } from '@/data/promo-video';
 
-const VIDEO = '/video/lyricsleap-promo.mp4';
-const POSTER = '/video/lyricsleap-promo.jpg';
 const description = 'See how LyricsLeap turns one line of a Spanish song into something you understand and remember.';
 
 export const metadata: Metadata = {
@@ -28,7 +26,7 @@ export default function VideoPage() {
         <h1 className="font-headline text-3xl font-bold sm:text-4xl">LyricsLeap in 18 seconds</h1>
         {/* The video has music but no speech; everything it says is on screen and described below. */}
         <video
-          className="aspect-video w-full rounded-lg border bg-card"
+          className="aspect-video w-full border"
           src={VIDEO}
           poster={POSTER}
           controls
@@ -42,9 +40,7 @@ export default function VideoPage() {
           means &ldquo;Tonight we&apos;re tearing it up.&rdquo; LyricsLeap explains the slang, then helps you remember it
           with a flashcard.
         </p>
-        <Button asChild className="h-11 px-6">
-          <Link href="/">Try a song</Link>
-        </Button>
+        <FlatLink href="/" solid>Try a song</FlatLink>
       </main>
       <footer className="border-t p-4 text-center text-sm text-muted-foreground">LyricsLeap by Dani F.</footer>
     </div>
