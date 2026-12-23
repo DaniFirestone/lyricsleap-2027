@@ -76,29 +76,40 @@ export async function removeSong(slug: string): Promise<{ ok: true } | Failed> {
   });
 }
 
+export interface TranslatedLine {
+  text: string;
+  translation: string;
+}
+
 /**
  * Translates part `part` of a song and keeps the answer for good, so readers
  * never wait for it. Same requests as the reading view, including its retry
- * for lines that came back incomplete.
+ * for lines that came back incomplete. Returns the part's translations for
+ * the admin's preview.
  */
-export async function prepareSongPart(slug: string, part: number): Promise<{ parts: number } | Failed> {
-  return attempt('save the translations', async () => {
+export async function prepareSongPart(slug: string, part: number): Promise<{ parts: number; lines: TranslatedLine[] } | Failed> {
+  return attempt('translate the song', async () => {
     const song = await getSong(adminFirestore(), slug);
     if (!song) return { error: 'This song no longer exists.' };
     const { songText, chunks } = planSong(song.lyrics, song.language);
     const chunk = chunks[part];
-    if (!chunk) return { parts: chunks.length };
+    if (!chunk) return { parts: chunks.length, lines: [] };
 
+    const translations = new Map<string, string>();
     const run = async (c: PlannedChunk) => {
       const request = chunkRequest(c, { language: song.language, artist: song.artist, songText });
       const { lines } = await cachedAnalyzeSongChunk(request);
       await keepCached(SONG_ANALYSIS_CACHE_NAME, request);
       const byNumber = new Map(lines.map((l) => [l.lineNumber, l]));
+      for (const l of c.lines) {
+        const translation = byNumber.get(l.lineNumber)?.translation?.trim();
+        if (translation) translations.set(l.text, translation);
+      }
       return c.lines.filter((l) => !buildLineAnalysis(l, byNumber.get(l.lineNumber), song.language));
     };
     const missing = await run(chunk);
     if (missing.length > 0) await run({ id: chunk.id, lines: missing });
-    return { parts: chunks.length };
+    return { parts: chunks.length, lines: [...translations].map(([text, translation]) => ({ text, translation })) };
   });
 }
 
