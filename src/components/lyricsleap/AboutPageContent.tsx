@@ -1,6 +1,6 @@
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { FeedbackForm } from '@/components/lyricsleap/FeedbackForm';
+import { FlatLink } from '@/components/lyricsleap/FlatLink';
+import { PromoVideoFold } from '@/components/lyricsleap/PromoVideoFold';
 import { PrintedSheetPreview } from '@/components/lyricsleap/PrintedSheetPreview';
 import { WHATS_NEW } from '@/data/whats-new';
 
@@ -16,9 +16,11 @@ export function AboutPageContent() {
             Pick a song or paste your own. Tap any line to see what it means, with the slang and cultural references
             explained. Tap a word to look closer, and save the ones you want to remember.
           </p>
-          <Button asChild className="h-11 px-6">
-            <Link href="/">Try a song</Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <FlatLink href="/" solid>Try a song</FlatLink>
+            <FlatLink href="/video">Go to the video page</FlatLink>
+          </div>
+          <PromoVideoFold />
         </section>
 
         <section className="grid items-center gap-8 sm:grid-cols-2" aria-labelledby="offline-heading">
