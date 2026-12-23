@@ -5,7 +5,6 @@ import { getLineWordDetails, getVocabularyTriage } from '@/app/actions';
 import type { ExplanationItem, Flashcard, WordDetails } from '@/types/lyricsleap';
 import { useToast } from '@/hooks/use-toast';
 import { getCachedAnalysis } from '@/lib/line-analysis-cache';
-import { buildPrintHash } from '@/lib/url-state';
 import { collectNotes } from '@/lib/print-song';
 import { analytics } from '@/lib/analytics';
 import { makeFlashcard, findLineIndexForTerm } from '@/lib/flashcards';
@@ -30,7 +29,7 @@ interface DeckContext {
   lineWordDetails: WordDetails[] | null;
 }
 
-/** A song cita as a card for the deck panel, print and share links. */
+/** A song cita as a card for the deck panel and share links. */
 function citaToFlashcard(cita: Sentence): Flashcard {
   const example = cita.translation ? `${filledSentence(cita)} (${cita.translation})` : filledSentence(cita);
   return {
@@ -83,7 +82,7 @@ export function useFlashcardDeck({
   );
   const songCitaTerms = new Set(songCitas.map(c => c.answer.toLowerCase()));
   const sessionCards = flashcards.filter(fc => !songCitaTerms.has(fc.term.toLowerCase()));
-  /** What the deck panel, print and share show: this song's citas, then session-only cards. */
+  /** What the deck panel and share links show: this song's citas, then session-only cards. */
   const deckCards = [...songCitas.map(citaToFlashcard), ...sessionCards];
   const inDeck = (term: string) => deckCards.some(fc => eqIgnoreCase(fc.term, term));
 
@@ -198,29 +197,6 @@ export function useFlashcardDeck({
     setFlashcards(prev => prev.filter(card => !eqIgnoreCase(card.term, term)));
   };
   
-  const handlePrintFlashcards = () => {
-    if (deckCards.length === 0) {
-      toast({ title: "No Flashcards", description: "Please add some flashcards to your deck first.", variant: "destructive" });
-      return;
-    }
-
-    analytics.printAction('flashcards', contentTitle, {
-      card_count: deckCards.length
-    });
-
-    const flashcardsToPrintData = {
-      flashcards: deckCards,
-      title: contentTitle,
-      artist: contentArtist,
-    };
-    const printWindow = window.open(`/print-flashcards${buildPrintHash(flashcardsToPrintData)}`, '_blank');
-    if (printWindow) {
-      printWindow.focus();
-    } else {
-      toast({ title: "Popup Blocked?", description: "Could not open print page. Please check your popup blocker.", variant: "destructive"})
-    }
-  };
-
   /** Slang, idioms and references the song analysis already found, one per term. */
   const collectSongNotes = (): ExplanationItem[] =>
     collectNotes(lines, line => getCachedAnalysis(line, currentLanguage)?.explanation?.explanations ?? []);
@@ -368,7 +344,6 @@ export function useFlashcardDeck({
     handleQuickAddToFlashcards,
     handleRemoveFlashcard,
     handleRemoveFlashcardByTerm,
-    handlePrintFlashcards,
     handleBuildDeck,
     handleCreateFlashcardsFromTriage,
     triage: {

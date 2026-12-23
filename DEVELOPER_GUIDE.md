@@ -437,7 +437,7 @@ Every feature should ask: **"Does this help users create better printable materi
 
 **Current Locations**:
 - Song detail page header: `Print Lyrics` button
-- (Future) Flashcard panel: `Print Flashcards (N)` button
+- Not on the flashcard panel: flashcards are reviewed on screen, never printed (it wastes paper)
 
 ### Print Route Patterns
 

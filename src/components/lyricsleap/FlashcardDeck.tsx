@@ -6,14 +6,13 @@ import Link from 'next/link';
 import type { Flashcard as FlashcardType } from '@/types/lyricsleap';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Trash2, Layers, Loader2, Printer, SearchCheck, Share2 } from "lucide-react";
+import { Trash2, Layers, Loader2, SearchCheck, Share2 } from "lucide-react";
 import { Skeleton } from '../ui/skeleton';
 
 interface FlashcardDeckProps {
   flashcards: FlashcardType[];
   onRemoveFlashcard: (id: string) => void;
   isCreating: boolean;
-  onPrint: () => void;
   onShareDeck?: () => void;
   /** One sorter for the song's slang and key words. */
   onBuildDeck: () => void;
@@ -64,7 +63,6 @@ export function FlashcardDeck({
   flashcards,
   onRemoveFlashcard,
   isCreating,
-  onPrint,
   onShareDeck,
   onBuildDeck,
   reviewHref,
@@ -129,10 +127,6 @@ export function FlashcardDeck({
                     Share Deck
                   </Button>
                 )}
-                <Button onClick={onPrint} variant="outline" size="sm">
-                  <Printer className="mr-2 h-4 w-4" />
-                  Print Deck
-                </Button>
               </div>
             )}
           </div>
