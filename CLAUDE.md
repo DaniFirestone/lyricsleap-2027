@@ -41,6 +41,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
   - `admin/songs` — the song library: add, edit, preview, publish, unpublish, delete (actions in `admin/songs/actions.ts`, form in `src/components/admin/SongEditor.tsx`)
   - `suggest/` — public "Suggest a song" form; saves a waiting song for `/admin/songs`
   - `s/[slug]` — share links for sample and library songs
+  - `video/` — the promo video (`public/video/`); not linked from the nav yet
   - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header calls it "Flashcards" (`CitaHeaderLink`), with the count due once the learner has started (`hasStarted`); the nav in `Header.tsx` also links the separate verbs site, verbs.lyricsleap.com.
 
 ### `src/ai/`
