@@ -3,11 +3,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export type ModelTier = 'fast' | 'rich';
 
 /** USD per million tokens, used for the cost estimate in audit logs. */
-const PRICING: Record<string, { input: number; output: number }> = {
+const PRICING: Record<string, { input: number; output: number; cacheRead?: number }> = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
-  'claude-sonnet-5-5': { input: 2, output: 10 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.1 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
   'claude-sonnet-4-6': { input: 3, output: 15 },
-  'claude-opus-5-5': { input: 4, output: 20 },
+  'claude-opus-5-6': { input: 4, output: 20, cacheRead: 0.2 },
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
 };
 
 export interface CallUsage {
@@ -37,7 +39,7 @@ export async function trackUsage<T>(fn: () => Promise<T>): Promise<{ result: T; 
 export function estimateCostUsd(model: string, u: Pick<CallUsage, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'>): number {
   const p = PRICING[model];
   if (!p) return 0;
-  const input = u.inputTokens * p.input + u.cacheReadTokens * p.input * 0.1 + u.cacheWriteTokens * p.input * 1.25;
+  const input = u.inputTokens * p.input + u.cacheReadTokens * (p.cacheRead ?? p.input * 0.1) + u.cacheWriteTokens * p.input * 1.25;
   return (input + u.outputTokens * p.output) / 1_000_000;
 }
 

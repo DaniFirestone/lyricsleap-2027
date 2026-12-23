@@ -17,6 +17,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - `npm test` — Vitest unit tests (node env)
 - `npm run prewarm` — fill the shared Firestore cache for the sample songs (needs `ANTHROPIC_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS`)
 - Model eval for the song analysis: `npx vite-node --config vitest.config.ts scripts/eval-song-analysis.ts` (`-- --check` validates the gold set for free)
+- Model comparison for the `rich` tier (word deep dive, grammar notes; about $2): `npx vite-node --config vitest.config.ts scripts/compare-rich-models.ts` (`-- --check` lists the cases for free)
 
 ## Core Technologies
 

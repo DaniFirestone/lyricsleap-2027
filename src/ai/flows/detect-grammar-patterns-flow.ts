@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { callClaude } from '@/ai/client';
+import { callClaude, type ModelOverrides } from '@/ai/client';
 import { CULTURAL_LINGUIST_PERSONA } from '@/ai/system-prompts';
 
 const GrammarPatternSchema = z.object({
@@ -20,7 +20,7 @@ export const GrammarPatternsOutputSchema = z.object({
 });
 export type GrammarPatternsOutput = z.infer<typeof GrammarPatternsOutputSchema>;
 
-export async function detectGrammarPatterns(input: GrammarPatternsInput): Promise<GrammarPatternsOutput> {
+export async function detectGrammarPatterns(input: GrammarPatternsInput, overrides: ModelOverrides = {}): Promise<GrammarPatternsOutput> {
   const system = CULTURAL_LINGUIST_PERSONA;
   return callClaude(
     system,
@@ -44,6 +44,6 @@ Important:
 - Maximum 3 patterns per text (quality over quantity)
 - Be conversational and helpful, not academic`,
     GrammarPatternsOutputSchema,
-    { tier: 'rich' },
+    { tier: 'rich', ...overrides },
   );
 }

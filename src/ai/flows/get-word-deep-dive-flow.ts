@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { callClaude } from '@/ai/client';
+import { callClaude, type ModelOverrides } from '@/ai/client';
 import { CULTURAL_LINGUIST_PERSONA } from '@/ai/system-prompts';
 
 export const WordDeepDiveInputSchema = z.object({
@@ -24,7 +24,7 @@ export const WordDeepDiveOutputSchema = z.object({
 });
 export type WordDeepDiveOutput = z.infer<typeof WordDeepDiveOutputSchema>;
 
-export async function getWordDeepDive(input: WordDeepDiveInput): Promise<WordDeepDiveOutput> {
+export async function getWordDeepDive(input: WordDeepDiveInput, overrides: ModelOverrides = {}): Promise<WordDeepDiveOutput> {
   const system = CULTURAL_LINGUIST_PERSONA;
   const meta = [
     input.artist ? `Artist: ${input.artist}` : '',
@@ -58,6 +58,6 @@ Be conversational and helpful. Focus on what's most interesting and useful about
 
 Put any general insights or cultural context in the 'analysis' field.`,
     WordDeepDiveOutputSchema,
-    { tier: 'rich', maxTokens: 4096 },
+    { tier: 'rich', maxTokens: 4096, ...overrides },
   );
 }
