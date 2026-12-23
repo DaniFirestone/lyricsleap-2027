@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { trackUsage, recordUsage, estimateCostUsd } from '@/ai/usage';
 import Anthropic from '@anthropic-ai/sdk';
-import { AIError, aiErrorMessage, mapApiError, thinkingOff } from '@/ai/client';
+import { AIError, aiErrorMessage, alwaysThinks, mapApiError, thinkingOff } from '@/ai/client';
 
 const zeroTokens = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -13,6 +13,9 @@ describe('estimateCostUsd', () => {
   it('bills cache reads at a tenth and cache writes at 1.25x of input', () => {
     expect(estimateCostUsd('claude-sonnet-4-6', { ...zeroTokens, cacheReadTokens: 1_000_000 })).toBeCloseTo(0.3);
     expect(estimateCostUsd('claude-sonnet-4-6', { ...zeroTokens, cacheWriteTokens: 1_000_000 })).toBeCloseTo(3.75);
+  });
+  it('uses the lower cache-read price of the 5.x Sonnets', () => {
+    expect(estimateCostUsd('claude-sonnet-5-6', { ...zeroTokens, cacheReadTokens: 1_000_000 })).toBeCloseTo(0.1);
   });
   it('returns 0 for unknown models', () => {
     expect(estimateCostUsd('some-other-model', { ...zeroTokens, inputTokens: 5 })).toBe(0);
@@ -74,5 +77,12 @@ describe('thinkingOff', () => {
     expect(thinkingOff('claude-haiku-5-5')).toEqual({ thinking: { type: 'disabled' } });
     expect(thinkingOff('claude-sonnet-5-5')).toEqual({ thinking: { type: 'between_tools' } });
     expect(thinkingOff('claude-sonnet-4-6')).toEqual({});
+  });
+});
+
+describe('alwaysThinks', () => {
+  it('is true only for models that reject turning thinking off', () => {
+    expect(['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-opus-5-5'].every(alwaysThinks)).toBe(true);
+    expect(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-sonnet-4-6'].some(alwaysThinks)).toBe(false);
   });
 });

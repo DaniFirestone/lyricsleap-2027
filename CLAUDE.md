@@ -17,6 +17,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - `npm test` — Vitest unit tests (node env)
 - `npm run prewarm` — fill the shared Firestore cache for the sample songs (needs `ANTHROPIC_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS`)
 - Model eval for the song analysis: `npx vite-node --config vitest.config.ts scripts/eval-song-analysis.ts` (`-- --check` validates the gold set for free)
+- Model comparison for the `rich` tier (word deep dive, grammar notes; about $2): `npx vite-node --config vitest.config.ts scripts/compare-rich-models.ts` (`-- --check` lists the cases for free)
 
 ## Core Technologies
 
@@ -43,7 +44,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
   - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header's `CitaHeaderLink` shows the p·c mark and the count due.
 
 ### `src/ai/`
-- `client.ts` — `callClaude(system, prompt, zodSchema, options)`: structured outputs (`output_config` JSON schema), model tiers (`fast` = Claude Haiku 5.5 with thinking off, `rich` = Sonnet 4.6; override with `AI_MODEL_FAST` / `AI_MODEL_RICH`), SDK retries, `AIError` + `aiErrorMessage` for plain UI errors.
+- `client.ts` — `callClaude(system, prompt, zodSchema, options)`: structured outputs (`output_config` JSON schema), model tiers (`fast` = Claude Haiku 5.5 with thinking off, `rich` = Sonnet 5.6 at low effort, whose thinking can't be turned off; override with `AI_MODEL_FAST` / `AI_MODEL_RICH`), SDK retries, `AIError` + `aiErrorMessage` for plain UI errors.
 - `usage.ts` — per-call model/latency/tokens/cost, collected by `withCache` into the audit log.
 - `system-prompts.ts` — short personas. There is no proficiency level: every learner gets the same AI answers, so song analysis is cached once per song.
 - `flows/` — **8 flows, one per file.** Each defines Zod input/output, calls `callClaude`, and is surfaced via `actions.ts`:

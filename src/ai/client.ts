@@ -20,14 +20,12 @@ import { recordUsage, estimateCostUsd, type ModelTier } from '@/ai/usage';
 
 export type { ModelTier };
 
-/** Model tiers. Final picks per task come from the eval (see AI layer plan). */
+/** Model tiers, picked with scripts/eval-song-analysis.ts (fast) and scripts/compare-rich-models.ts (rich). */
 export const MODELS = {
-  /** Longer explanations (cultural context, deep dive, grammar patterns). */
-  rich: process.env.AI_MODEL_RICH || 'claude-sonnet-4-6',
+  /** Longer explanations (deep dive, grammar patterns). */
+  rich: process.env.AI_MODEL_RICH || 'claude-sonnet-5-6',
   /** Short structured lookups (word details, translation, triage). */
   fast: process.env.AI_MODEL_FAST || 'claude-haiku-5-5',
-  /** Candidate for `rich` once the eval confirms it. */
-  smart: 'claude-sonnet-5-5',
 } as const;
 
 /** @deprecated use MODELS.rich */
@@ -91,12 +89,19 @@ export interface ClaudeUsage {
   latencyMs: number;
 }
 
+export type Effort = 'low' | 'medium' | 'high';
+
+/** Per-flow overrides for evals and scripts. */
+export type ModelOverrides = Pick<CallClaudeOptions, 'model' | 'effort'>;
+
 export interface CallClaudeOptions {
   /** Model tier. Defaults to 'rich'. */
   tier?: ModelTier;
   maxTokens?: number;
   /** Explicit model id (evals, scripts). Overrides the tier's model. */
   model?: string;
+  /** How hard to think, on models that always think. Ignored by the others. Defaults to 'low'. */
+  effort?: Effort;
   /**
    * Large stable context (e.g. the full song) placed before the per-call
    * prompt and marked for prompt caching.
@@ -133,6 +138,17 @@ export function thinkingOff(model: string): Partial<Anthropic.MessageCreateParam
   return {};
 }
 
+/** Models whose thinking can't be turned off. Effort sets how much they think. */
+export function alwaysThinks(model: string): boolean {
+  return /^claude-(sonnet-5-6|opus-5-[56])/.test(model);
+}
+
+/** In the Dec 2026 comparison, low read about as well as medium and was the quickest. */
+const DEFAULT_EFFORT: Effort = 'low';
+
+/** Thinking counts toward max_tokens, so models that always think get this much on top of the answer. */
+const THINKING_HEADROOM = 4096;
+
 export function mapApiError(error: unknown): AIError {
   if (error instanceof AIError) return error;
   if (error instanceof Anthropic.RateLimitError) return new AIError('rate_limited', error.message, { cause: error });
@@ -164,7 +180,8 @@ export async function callClaude<T>(
     typeof maxTokensOrOptions === 'number' ? { maxTokens: maxTokensOrOptions } : maxTokensOrOptions;
   const tier: ModelTier = options.tier ?? 'rich';
   const model = options.model ?? MODELS[tier];
-  const maxTokens = options.maxTokens ?? 2048;
+  const thinks = alwaysThinks(model);
+  const maxTokens = (options.maxTokens ?? 2048) + (thinks ? THINKING_HEADROOM : 0);
 
   const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: systemPrompt }];
   if (options.cachedContext) {
@@ -180,7 +197,10 @@ export async function callClaude<T>(
         max_tokens: maxTokens,
         ...(tier === 'fast' ? thinkingOff(model) : {}),
         system,
-        output_config: { format: { type: 'json_schema', schema: toOutputSchema(schema as z.ZodTypeAny) } },
+        output_config: {
+          format: { type: 'json_schema', schema: toOutputSchema(schema as z.ZodTypeAny) },
+          ...(thinks ? { effort: options.effort ?? DEFAULT_EFFORT } : {}),
+        },
         messages: [{ role: 'user', content: userPrompt }],
       },
       { timeout: TIMEOUT_MS[tier] },
@@ -214,6 +234,10 @@ export async function callClaude<T>(
   }
   if (response.stop_reason === 'max_tokens') {
     throw new AIError('truncated', `Output truncated at maxTokens=${maxTokens}`);
+  }
+  // New with the 5.6 models: a 200 whose JSON never matched the schema and may be cut off.
+  if ((response.stop_reason as string) === 'schema_enforcement_failed') {
+    throw new AIError('invalid_output', 'Claude could not match the schema (stop_reason: schema_enforcement_failed)');
   }
 
   const text = response.content
