@@ -13,6 +13,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface WidgetSummary {
   /** Feedback that arrived since the admin last opened /admin/feedback. */
   newFeedback: number;
+  /** Songs visitors submitted that the admin hasn't approved or declined yet. */
+  songsWaiting: number;
   /** AI calls that failed today. */
   aiErrorsToday: number;
   /** Feedback per day, oldest first; the last entry is today. */
@@ -40,6 +42,7 @@ export function lastDates(now: number, count: number = WIDGET_DAYS, timeZone: st
 export function buildWidgetSummary(input: {
   now: number;
   newFeedback: number;
+  songsWaiting: number;
   feedbackTimes: number[];
   aiErrorTimes: number[];
 }): WidgetSummary {
@@ -51,6 +54,7 @@ export function buildWidgetSummary(input: {
   const today = dateKey(input.now);
   return {
     newFeedback: input.newFeedback,
+    songsWaiting: input.songsWaiting,
     aiErrorsToday: input.aiErrorTimes.filter((at) => dateKey(at) === today).length,
     days: lastDates(input.now).map((date) => ({ date, feedback: perDay.get(date) ?? 0 })),
   };

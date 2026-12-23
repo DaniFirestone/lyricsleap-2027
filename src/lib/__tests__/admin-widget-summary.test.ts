@@ -23,10 +23,12 @@ describe('buildWidgetSummary', () => {
     const summary = buildWidgetSummary({
       now: NOW,
       newFeedback: 2,
+      songsWaiting: 4,
       feedbackTimes: [NOW - HOUR, NOW - 2 * HOUR, NOW - 24 * HOUR, NOW - 60 * 24 * HOUR],
       aiErrorTimes: [NOW - HOUR, NOW - 23 * HOUR],
     });
     expect(summary.newFeedback).toBe(2);
+    expect(summary.songsWaiting).toBe(4);
     expect(summary.aiErrorsToday).toBe(1);
     expect(summary.days).toHaveLength(28);
     expect(summary.days.slice(-2)).toEqual([
@@ -37,7 +39,7 @@ describe('buildWidgetSummary', () => {
   });
 
   it('returns only counts and dates', () => {
-    const summary = buildWidgetSummary({ now: NOW, newFeedback: 0, feedbackTimes: [], aiErrorTimes: [] });
-    expect(Object.keys(summary).sort()).toEqual(['aiErrorsToday', 'days', 'newFeedback']);
+    const summary = buildWidgetSummary({ now: NOW, newFeedback: 0, songsWaiting: 0, feedbackTimes: [], aiErrorTimes: [] });
+    expect(Object.keys(summary).sort()).toEqual(['aiErrorsToday', 'days', 'newFeedback', 'songsWaiting']);
   });
 });

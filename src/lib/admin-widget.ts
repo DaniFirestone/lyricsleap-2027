@@ -19,8 +19,11 @@ async function readSummary(now: number): Promise<WidgetSummary> {
     return typeof seen === 'number' ? Math.max(latest, seen) : latest;
   }, 0);
 
-  const [newCount, recent, calls] = await Promise.all([
+  const [newCount, songCount, recent, calls] = await Promise.all([
     feedback.where('submittedAt', '>', Timestamp.fromMillis(seenAt)).count().get(),
+    // Public song submissions wait in `songs` with this status until the admin decides.
+    // Until that form exists nothing has it, so the count is 0. The admin's own drafts don't count.
+    db.collection('songs').where('status', '==', 'waiting').count().get(),
     feedback
       .where('submittedAt', '>', Timestamp.fromMillis(now - (WIDGET_DAYS + 1) * DAY_MS))
       .orderBy('submittedAt', 'desc')
@@ -40,6 +43,7 @@ async function readSummary(now: number): Promise<WidgetSummary> {
   return buildWidgetSummary({
     now,
     newFeedback: newCount.data().count,
+    songsWaiting: songCount.data().count,
     feedbackTimes: recent.docs
       .map((doc) => doc.get('submittedAt'))
       .filter((at): at is Timestamp => at instanceof Timestamp)
