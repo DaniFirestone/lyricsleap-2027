@@ -22,6 +22,11 @@ export function emptyCitaData(): CitaData {
   return { version: CITA_DATA_VERSION, songCitas: [], cards: [], settings: { ...DEFAULT_CITA_SETTINGS }, bonus: null };
 }
 
+/** True once the learner has saved a cita from a song or reviewed any card. */
+export function hasStarted(data: CitaData): boolean {
+  return data.songCitas.length > 0 || data.cards.some(c => c.firstSeen);
+}
+
 /** Same song line and same answer = the same cita. */
 function sameSongCita(a: Sentence, b: Sentence): boolean {
   return (

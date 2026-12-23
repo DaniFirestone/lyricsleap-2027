@@ -4,6 +4,7 @@ import {
   addTodayBonus,
   dropCard,
   emptyCitaData,
+  hasStarted,
   putCard,
   recordReview,
   removeSongCita,
@@ -31,6 +32,15 @@ describe('song citas', () => {
     data = removeSongCita(data, 'a');
     expect(data.songCitas).toHaveLength(0);
     expect(data.cards).toHaveLength(0);
+  });
+});
+
+describe('hasStarted', () => {
+  it('is false for a new visitor, true after saving a cita or reviewing a card', () => {
+    const at = now.toISOString();
+    expect(hasStarted(emptyCitaData())).toBe(false);
+    expect(hasStarted(addSongCita(emptyCitaData(), song('a', 'cielo', 2, at)))).toBe(true);
+    expect(hasStarted(putCard(emptyCitaData(), seen('starter', at, at)))).toBe(true);
   });
 });
 

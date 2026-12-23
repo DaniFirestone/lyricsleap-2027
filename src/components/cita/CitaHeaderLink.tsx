@@ -3,27 +3,29 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useCitas } from '@/hooks/use-citas';
-import { todayBonus } from '@/lib/cita/collection';
+import { hasStarted, todayBonus } from '@/lib/cita/collection';
 import { buildQueue } from '@/lib/cita/queue';
 
-/** LyricsLeap's quiet way into palabra cita: the p·c mark and how many citas are due. */
-export function CitaHeaderLink() {
+/**
+ * The header's way into palabra cita, under the plain name visitors know:
+ * Flashcards. The count waits until the learner has saved or reviewed
+ * something, since a number means nothing before that.
+ */
+export function CitaHeaderLink({ className }: { className?: string }) {
   const { data, sentences, isReady } = useCitas();
   const due = useMemo(
-    () => (isReady ? buildQueue(data.cards, sentences, { newPerDay: data.settings.newPerDay + todayBonus(data) }).length : 0),
+    () =>
+      isReady && hasStarted(data)
+        ? buildQueue(data.cards, sentences, { newPerDay: data.settings.newPerDay + todayBonus(data) }).length
+        : 0,
     [isReady, data, sentences],
   );
   return (
-    <Link
-      href="/cita"
-      className="flex items-baseline gap-1.5 text-muted-foreground transition-colors hover:text-primary"
-      aria-label={due ? `palabra cita, ${due} citas due` : 'palabra cita'}
-      title="palabra cita: review your words"
-    >
-      <span className="text-lg italic" style={{ fontFamily: "'Iowan Old Style', Charter, Georgia, serif" }}>
-        p&middot;c
-      </span>
-      {due > 0 && <span className="text-sm font-semibold tabular-nums">{due}</span>}
+    <Link href="/cita" className={className}>
+      Flashcards
+      {due > 0 && (
+        <span className="ml-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-xs tabular-nums text-primary">{due} due</span>
+      )}
     </Link>
   );
 }
