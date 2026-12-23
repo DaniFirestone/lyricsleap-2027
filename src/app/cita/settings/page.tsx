@@ -5,8 +5,8 @@ import { useRef, useState } from 'react';
 import { PageMark } from '@/components/cita/PageMark';
 import { usePreferences, type ViewMode } from '@/contexts/PreferencesContext';
 import { clearCitas, useCitas } from '@/hooks/use-citas';
-import { syncCitasNow, useCitaSync } from '@/hooks/use-cita-sync';
-import { agoLabel } from '@/lib/cita/format';
+import { useCitaSync } from '@/hooks/use-cita-sync';
+import { CitaAccountPanel } from '@/components/cita/CitaAccountPanel';
 import { mergeCitaImport, parseCitaImport } from '@/lib/cita/import';
 import { updateSettings } from '@/lib/cita/collection';
 import type { CitaSettings } from '@/lib/cita/types';
@@ -67,6 +67,9 @@ export default function CitaSettingsPage() {
       </header>
 
       <div className="mx-auto w-full max-w-[460px] space-y-9 pt-10">
+        <div id="account" className="border-b border-cita-rule pb-8">
+          <CitaAccountPanel />
+        </div>
         <Setting
           label="Accent and typo handling"
           help={
@@ -116,26 +119,10 @@ export default function CitaSettingsPage() {
         <div className="space-y-2 border-t border-cita-rule pt-8 text-[13px] tracking-[0.02em] text-cita-ink-2">
           <p className="text-[11px] tracking-[0.06em] text-cita-ink-3">
             {account
-              ? `Saved on this device and to ${account.email}`
+              ? `Saved on this device and to your account`
               : 'Your citas are saved on this device'}
             {seen ? ` · ${seen} sentence${seen === 1 ? '' : 's'} reviewed` : ''}.
           </p>
-          {account && (
-            <p className="text-[11px] tracking-[0.06em] text-cita-ink-3" aria-live="polite">
-              {sync.phase === 'syncing'
-                ? 'Syncing…'
-                : sync.phase === 'error'
-                  ? `Not synced: ${sync.error}`
-                  : sync.lastSyncedAt
-                    ? `Synced ${agoLabel(new Date(sync.lastSyncedAt).toISOString())}.`
-                    : ''}{' '}
-              {sync.phase !== 'syncing' && (
-                <button type="button" onClick={() => void syncCitasNow()} className="underline hover:text-cita-ink">
-                  Sync now
-                </button>
-              )}
-            </p>
-          )}
           <button type="button" onClick={exportData} className="block hover:text-cita-ink">
             Export your data
           </button>

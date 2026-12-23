@@ -5,6 +5,9 @@ import { AdminSignIn } from '@/components/admin/AdminSignIn';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { BetaAccessButton } from '@/components/admin/BetaAccessButton';
+import { loadBetaEmails } from '@/lib/cita-beta';
+import { ACCOUNT_REQUEST_KIND } from '@/lib/cita-beta-rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,9 +17,10 @@ export default async function AdminFeedbackPage() {
 
   let items: FeedbackItem[] = [];
   let seen = 0;
+  let beta = new Set<string>();
   let error: string | undefined;
   try {
-    [items, seen] = await Promise.all([loadFeedback(), feedbackSeenAt(admin.uid)]);
+    [items, seen, beta] = await Promise.all([loadFeedback(), feedbackSeenAt(admin.uid), loadBetaEmails()]);
     // Opening this page clears the badge; items newer than `seen` stay marked "New" for this view.
     await markFeedbackSeen(admin.uid);
   } catch (err) {
@@ -43,6 +47,7 @@ export default async function AdminFeedbackPage() {
                       {item.email}
                     </a>
                   )}
+                  {item.kind === ACCOUNT_REQUEST_KIND && <Badge variant="secondary">Account request</Badge>}
                   {item.submittedAt > seen && <Badge>New</Badge>}
                   <span className="ml-auto text-sm font-normal text-muted-foreground">
                     {item.submittedAt ? format(item.submittedAt, 'd MMM yyyy, HH:mm') : 'Unknown time'}
@@ -51,6 +56,9 @@ export default async function AdminFeedbackPage() {
               </CardHeader>
               <CardContent>
                 <p className="whitespace-pre-wrap text-sm">{item.message}</p>
+                {item.kind === ACCOUNT_REQUEST_KIND && item.email && (
+                  <BetaAccessButton email={item.email} hasAccess={beta.has(item.email.toLowerCase())} />
+                )}
               </CardContent>
             </Card>
           ))}
