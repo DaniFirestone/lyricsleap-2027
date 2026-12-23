@@ -20,14 +20,12 @@ import { recordUsage, estimateCostUsd, type ModelTier } from '@/ai/usage';
 
 export type { ModelTier };
 
-/** Model tiers. Final picks per task come from the eval (see AI layer plan). */
+/** Model tiers, picked with scripts/eval-song-analysis.ts (fast) and scripts/compare-rich-models.ts (rich). */
 export const MODELS = {
-  /** Longer explanations (cultural context, deep dive, grammar patterns). */
-  rich: process.env.AI_MODEL_RICH || 'claude-sonnet-4-6',
+  /** Longer explanations (deep dive, grammar patterns). */
+  rich: process.env.AI_MODEL_RICH || 'claude-sonnet-5-6',
   /** Short structured lookups (word details, translation, triage). */
   fast: process.env.AI_MODEL_FAST || 'claude-haiku-5-5',
-  /** Candidate for `rich` once the eval confirms it. */
-  smart: 'claude-sonnet-5-6',
 } as const;
 
 /** @deprecated use MODELS.rich */
@@ -102,7 +100,7 @@ export interface CallClaudeOptions {
   maxTokens?: number;
   /** Explicit model id (evals, scripts). Overrides the tier's model. */
   model?: string;
-  /** How hard to think, on models that always think. Ignored by the others. Defaults to DEFAULT_EFFORT. */
+  /** How hard to think, on models that always think. Ignored by the others. Defaults to 'low'. */
   effort?: Effort;
   /**
    * Large stable context (e.g. the full song) placed before the per-call
@@ -145,7 +143,8 @@ export function alwaysThinks(model: string): boolean {
   return /^claude-(sonnet-5-6|opus-5-[56])/.test(model);
 }
 
-const DEFAULT_EFFORT: Record<ModelTier, Effort> = { fast: 'low', rich: 'medium' };
+/** In the Dec 2026 comparison, low read about as well as medium and was the quickest. */
+const DEFAULT_EFFORT: Effort = 'low';
 
 /** Thinking counts toward max_tokens, so models that always think get this much on top of the answer. */
 const THINKING_HEADROOM = 4096;
@@ -200,7 +199,7 @@ export async function callClaude<T>(
         system,
         output_config: {
           format: { type: 'json_schema', schema: toOutputSchema(schema as z.ZodTypeAny) },
-          ...(thinks ? { effort: options.effort ?? DEFAULT_EFFORT[tier] } : {}),
+          ...(thinks ? { effort: options.effort ?? DEFAULT_EFFORT } : {}),
         },
         messages: [{ role: 'user', content: userPrompt }],
       },
