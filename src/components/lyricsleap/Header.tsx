@@ -99,7 +99,8 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                         {rememberSession 
                           ? 'Your song is saved on this device for your next visit.'
                           : 'Your song is cleared from this browser when you close the tab.'}{' '}
-                        Flashcards you save (palabra cita) stay on this device.
+                        Flashcards you save (palabra cita) stay on this device, unless you sign in there to sync them to
+                        your account.
                       </p>
                       <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                         Songs and text you open are sent to an AI (Claude, by Anthropic) to explain them, and a copy
