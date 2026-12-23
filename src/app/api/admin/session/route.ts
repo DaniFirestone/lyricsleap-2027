@@ -6,6 +6,7 @@ import {
   MAX_SIGN_IN_AGE_SECONDS,
   isAllowedAdmin,
 } from '@/lib/admin-allowlist';
+import { isAllowedSignInOrigin } from '@/lib/admin-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,8 +16,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: NextRequest) {
   // Same-origin only, so another site can't sign someone in here.
-  const origin = req.headers.get('origin');
-  if (origin && origin !== req.nextUrl.origin) {
+  if (!isAllowedSignInOrigin(req.headers.get('origin'), req.nextUrl.origin)) {
     return NextResponse.json({ error: 'Bad origin' }, { status: 403 });
   }
 
