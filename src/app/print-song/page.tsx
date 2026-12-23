@@ -1,176 +1,217 @@
-
 "use client";
 
 import { useEffect, useState } from 'react';
+import './print-song.css';
+import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Printer, AlertTriangle, FileText, ZoomIn, ZoomOut, Type } from 'lucide-react';
-import { useToast } from "@/hooks/use-toast";
-import { cn } from '@/lib/utils';
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { readPrintHash } from '@/lib/url-state';
+import { PRINT_PREPARING_HASH, printDocumentTitle, toVerses, type SongPrintData } from '@/lib/print-song';
 
-interface SongPrintData {
-  originalLines: string[];
-  translatedLines: string[] | null;
-  sourceLanguage: string;
-  title: string;
-  artist?: string;
+/** Keeps the sheet across a reload once the data is out of the address. */
+const STORAGE_KEY = 'lyricsleap:print-song';
+
+/** Longer verses may split across pages, so they don't leave half a page empty. */
+const KEEP_TOGETHER_LINES = 10;
+
+const TEXT_SIZES = { small: '9.5pt', medium: '11pt', large: '14pt' } as const;
+type TextSize = keyof typeof TEXT_SIZES;
+
+type SheetState = SongPrintData | 'loading' | 'preparing' | 'missing';
+
+/**
+ * The song arrives in the URL hash. Move it to session storage and clean the
+ * address, because browsers print the address at the foot of the page.
+ */
+function readSheet(): SheetState {
+  const { hash, pathname } = window.location;
+  if (hash === PRINT_PREPARING_HASH) return 'preparing';
+  const fromHash = readPrintHash<SongPrintData>(hash);
+  if (fromHash) {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(fromHash));
+      window.history.replaceState(null, '', pathname);
+    } catch {
+      // No storage: keep the data in the address so a reload still works.
+    }
+    return fromHash;
+  }
+  if (hash) return 'missing';
+  try {
+    const saved = sessionStorage.getItem(STORAGE_KEY);
+    return saved ? (JSON.parse(saved) as SongPrintData) : 'missing';
+  } catch {
+    return 'missing';
+  }
 }
 
-type FontSize = 'sm' | 'md' | 'lg';
-
-const PrintSongPage = () => {
-  const [songData, setSongData] = useState<SongPrintData | null>(null);
-  const [isClient, setIsClient] = useState(false);
-  const [fontSize, setFontSize] = useState<FontSize>('md');
-  const { toast } = useToast();
+export default function PrintSongPage() {
+  const [sheet, setSheet] = useState<SheetState>('loading');
+  const [textSize, setTextSize] = useState<TextSize>('medium');
+  const [showExtras, setShowExtras] = useState(true);
 
   useEffect(() => {
-    setIsClient(true);
-    const payload = readPrintHash<SongPrintData>(window.location.hash);
-    if (payload) {
-      setSongData(payload);
-    } else if (window.location.hash) {
-      toast({
-        title: "Error Loading Print Data",
-        description: "Could not decode the print data from the URL. Please try again from the main app.",
-        variant: "destructive",
-      });
-    }
-  }, [toast]);
+    const load = () => setSheet(readSheet());
+    load();
+    // The app opens this tab right away and fills in the hash once the translation is ready.
+    window.addEventListener('hashchange', load);
+    return () => window.removeEventListener('hashchange', load);
+  }, []);
 
-  const handlePrint = () => {
-    window.print();
-  };
+  useEffect(() => {
+    if (typeof sheet !== 'object') return;
+    const title = printDocumentTitle(sheet);
+    const apply = () => {
+      if (document.title !== title) document.title = title;
+    };
+    apply();
+    // Next.js puts the site's own title back once the page has loaded.
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [sheet]);
 
-  const fontSizeClasses = {
-    sm: {
-      title: 'text-xl print:text-xl',
-      artist: 'text-base print:text-base',
-      original: 'text-xs print:text-xs',
-      translation: 'text-xs print:text-xs',
-    },
-    md: {
-      title: 'text-2xl print:text-2xl',
-      artist: 'text-lg print:text-lg',
-      original: 'text-sm print:text-sm',
-      translation: 'text-sm print:text-sm',
-    },
-    lg: {
-      title: 'text-4xl print:text-4xl',
-      artist: 'text-2xl print:text-2xl',
-      original: 'text-lg print:text-lg',
-      translation: 'text-lg print:text-lg',
-    },
-  };
-  
-  const currentFontSize = fontSizeClasses[fontSize];
-
-  if (!isClient) {
+  if (sheet === 'loading' || sheet === 'preparing') {
     return (
-      <div className="flex items-center justify-center min-h-screen p-4 bg-white text-black">
-        <p className="text-lg">Loading song for printing...</p>
-      </div>
+      <Message>
+        <p role="status" className="text-base">
+          {sheet === 'preparing' ? 'Getting your translation ready to print…' : 'Loading…'}
+        </p>
+      </Message>
     );
   }
 
+  const verses = sheet === 'missing' ? [] : toVerses(sheet.originalLines, sheet.translatedLines);
+  if (sheet === 'missing' || verses.length === 0) {
+    return (
+      <Message>
+        <h1 className="mb-2 text-xl font-semibold">There&apos;s no song here to print</h1>
+        <p className="mb-6 text-base text-slate-700">Open a song in LyricsLeap, then press Print above the lyrics.</p>
+        <Button asChild className="shadow-none hover:shadow-none">
+          <a href="/">Go to LyricsLeap</a>
+        </Button>
+      </Message>
+    );
+  }
+
+  const notes = sheet.notes ?? [];
+  const words = sheet.words ?? [];
+  const hasExtras = notes.length > 0 || words.length > 0;
+  const extrasLabel = [notes.length > 0 && 'slang notes', words.length > 0 && 'saved words'].filter(Boolean).join(' and ');
+
   return (
-    <div className="bg-white text-black font-body print-song-page-container">
-      <header className="py-4 px-6 shadow-md bg-slate-100 no-print">
-        <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <FileText className="h-8 w-8 text-primary" />
-            <h1 className="text-2xl sm:text-3xl font-headline font-bold text-primary">
-              {songData?.title || "Print Song / Lyrics"}
-            </h1>
+    <div className="song-sheet-page flex-1 bg-slate-100 text-black">
+      <header className="no-print border-b border-slate-300 bg-white">
+        <div className="mx-auto flex max-w-[8.5in] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <ToggleGroup
+              type="single"
+              value={textSize}
+              onValueChange={(value: string) => value && setTextSize(value as TextSize)}
+              aria-label="Text size"
+            >
+              {(['small', 'medium', 'large'] as const).map((size, i) => (
+                <ToggleGroupItem
+                  key={size}
+                  value={size}
+                  aria-label={`${size[0].toUpperCase()}${size.slice(1)} text`}
+                  className="h-11 w-11 text-black hover:bg-slate-100 hover:text-black data-[state=on]:bg-slate-200 data-[state=on]:text-black"
+                >
+                  <span style={{ fontSize: 13 + i * 4 }}>A</span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {hasExtras && (
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showExtras}
+                  onChange={(e) => setShowExtras(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                Include {extrasLabel}
+              </label>
+            )}
           </div>
-          <div className="flex items-center gap-4">
-              <ToggleGroup type="single" value={fontSize} onValueChange={(value: FontSize) => { if(value) setFontSize(value)}}>
-                <ToggleGroupItem value="sm" aria-label="Small font"><ZoomOut className="h-4 w-4" /></ToggleGroupItem>
-                <ToggleGroupItem value="md" aria-label="Medium font"><Type className="h-4 w-4" /></ToggleGroupItem>
-                <ToggleGroupItem value="lg" aria-label="Large font"><ZoomIn className="h-4 w-4" /></ToggleGroupItem>
-              </ToggleGroup>
-            <Button onClick={handlePrint} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-              <Printer className="mr-2 h-5 w-5" /> Print
-            </Button>
-          </div>
+          <Button onClick={() => window.print()} className="w-full shadow-none hover:shadow-none sm:w-auto">
+            <Printer className="mr-2 h-4 w-4" /> Print or save as PDF
+          </Button>
+          {sheet.translatedLines && (
+            <p className="w-full text-sm text-slate-700">
+              Test yourself: fold the printed page down the middle to hide the English.
+            </p>
+          )}
         </div>
       </header>
 
-      <main className="container mx-auto p-4 sm:p-0 printable-area">
-        {!songData || songData.originalLines.length === 0 ? (
-          <div className="text-center py-12 flex flex-col items-center">
-            <AlertTriangle className="h-16 w-16 text-yellow-500 mb-4" />
-            <h2 className="text-2xl font-semibold mb-2">No Song Data Found</h2>
-            <p className="text-slate-600 max-w-md">
-              It seems there&apos;s no song data to print. Please go back to the main LyricsLeap app,
-              load some content, and use the &quot;Print Song &amp; Translation&quot; option from the translation view.
-            </p>
-            <Button onClick={() => window.close()} variant="outline" className="mt-6 border-slate-400 hover:bg-slate-50">
-              Close Tab
-            </Button>
+      <main className="song-sheet" style={{ fontSize: TEXT_SIZES[textSize] }}>
+        <h1 className="song-sheet-title" dir="auto">{sheet.title || 'Song lyrics'}</h1>
+        {sheet.artist && <p className="song-sheet-artist" dir="auto">{sheet.artist}</p>}
+
+        {sheet.translatedLines && (
+          <div className="song-sheet-pair song-sheet-languages">
+            <p>{sheet.sourceLanguage}</p>
+            <p>English</p>
           </div>
-        ) : (
-          <>
-            <h1 className={cn("font-headline text-center mb-2 song-title-print", currentFontSize.title)}>
-                {songData.title || "Song Lyrics & Translation"}
-            </h1>
-            {songData.artist && (
-              <p className={cn("font-headline text-center text-slate-700 mb-6 song-artist-print", currentFontSize.artist)}>
-                by {songData.artist}
-              </p>
-            )}
-            <div className="mb-4 no-print">
-              <p className="text-sm text-slate-500">
-                Displaying lyrics in {songData.sourceLanguage} {songData.translatedLines ? "with English translation." : "."}
-              </p>
-              <p className="text-xs text-slate-400">
-                Use your browser&apos;s print dialog (Ctrl/Cmd + P) to adjust layout, margins, and save as PDF.
-              </p>
-            </div>
-            
-            <div className="space-y-3 print:space-y-1">
-              {songData.originalLines.map((originalLine, index) => {
-                const translatedLine = songData.translatedLines ? songData.translatedLines[index] : null;
-
-                // For a two-column layout, we'll use a grid
-                if (songData.translatedLines) {
-                  return (
-                    <div key={`print-line-${index}`} className="print-song-grid-pair">
-                      <p className={cn("print-song-original-line", currentFontSize.original)}>
-                        {originalLine.trim() ? originalLine : <span className="italic text-slate-400">[Empty Line]</span>}
-                      </p>
-                      <p className={cn("print-song-translation-line", currentFontSize.translation)}>
-                        {translatedLine?.trim() ? translatedLine : <span className="italic text-slate-400">[No translation]</span>}
-                      </p>
-                    </div>
-                  );
-                }
-                
-                // Fallback for original-only printing
-                return (
-                  <div key={`print-line-${index}`} className="print-song-line-pair">
-                    <p className={cn("print-song-original-line", currentFontSize.original)}>
-                      {originalLine.trim() ? originalLine : <span className="italic text-slate-400">[Empty Line]</span>}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {songData.translatedLines && (
-                <p className="print-song-caveat mt-8 text-xs text-slate-500 italic">
-                AI-generated translations are for informational purposes and may not be perfectly accurate. Always consult with a native speaker for critical translations.
-                </p>
-            )}
-          </>
         )}
+
+        {verses.map((verse) => (
+          <section
+            key={verse[0].number}
+            className={verse.length <= KEEP_TOGETHER_LINES ? 'song-sheet-verse song-sheet-keep' : 'song-sheet-verse'}
+          >
+            {verse.map((line) => (
+              <div key={line.number} className={sheet.translatedLines ? 'song-sheet-pair' : 'song-sheet-single'}>
+                <p dir="auto">
+                  {line.number % 5 === 0 && <span className="song-sheet-number" aria-hidden="true">{line.number}</span>}
+                  {line.original}
+                </p>
+                {sheet.translatedLines && <p className="song-sheet-english">{line.translation}</p>}
+              </div>
+            ))}
+          </section>
+        ))}
+
+        {showExtras && notes.length > 0 && (
+          <section className="song-sheet-extras">
+            <h2>Slang and references</h2>
+            <dl>
+              {notes.map((note) => (
+                <div key={note.term} className="song-sheet-keep">
+                  <dt><span dir="auto">{note.term}</span> <small>line {note.line}</small></dt>
+                  <dd>{note.explanation}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {showExtras && words.length > 0 && (
+          <section className="song-sheet-extras">
+            <h2>Words you saved</h2>
+            <dl className="song-sheet-words">
+              {words.map((word) => (
+                <div key={word.term} className="song-sheet-keep">
+                  <dt dir="auto">{word.term}</dt>
+                  <dd>{word.translation}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        <p className="song-sheet-credit">
+          {sheet.translatedLines && 'Translated with AI, so it may not be perfect. '}Made with lyricsleap.com
+        </p>
       </main>
-      <footer className="text-center p-4 text-xs text-slate-500 border-t border-slate-200 mt-auto no-print">
-        LyricsLeap &copy; {new Date().getFullYear()}
-      </footer>
     </div>
   );
-};
+}
 
-export default PrintSongPage;
+function Message({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center text-black">
+      {children}
+    </div>
+  );
+}

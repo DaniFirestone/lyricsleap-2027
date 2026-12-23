@@ -235,51 +235,6 @@
     width: 100% !important;
     max-width: 100% !important;
   }
-  
-  .print-song-page-container {
-    padding: 1cm 1cm !important;
-    font-family: 'Georgia', Times, 'Times New Roman', serif !important;
-  }
-
-  .print-song-page-container h1.song-title-print {
-    margin-bottom: 0.25rem !important;
-    text-align: center !important;
-    color: #000 !important;
-  }
-
-  .print-song-page-container p.song-artist-print {
-    margin-bottom: 1.5rem !important;
-    text-align: center !important;
-    color: #333 !important;
-  }
-
-  .print-song-grid-pair {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 1.5rem !important;
-    margin-bottom: 0.2rem !important;
-    page-break-inside: avoid !important;
-  }
-
-  .print-song-original-line, .print-song-translation-line {
-    line-height: 1.4 !important;
-    color: #000 !important;
-    white-space: pre-wrap !important;
-  }
-
-  .print-song-translation-line {
-    font-style: italic !important;
-    color: #444 !important;
-  }
-
-  .print-song-caveat {
-    font-size: 8pt !important;
-    text-align: center !important;
-    margin-top: 2rem !important;
-    color: #666 !important;
-    font-style: italic !important;
-  }
-
 
   /* Styles for print-flashcards page (existing) */
   .flashcard-print {

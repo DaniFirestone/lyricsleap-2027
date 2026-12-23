@@ -20,6 +20,7 @@ import { readSession, writeSession } from '@/lib/session-storage';
 import { isPanelName, buildContentShareHash, readContentShareHash, buildDeckShareHash, readDeckShareHash, buildPrintHash, SHARE_URL_SOFT_CAP } from '@/lib/url-state';
 import { SAMPLE_SONGS_BY_SLUG, getSampleSongByLyrics, getSampleSongSlugByLyrics } from '@/lib/sample-song-slugs';
 import { splitWords } from '@/lib/song-tokenize';
+import { buildSongPrint, PRINT_PREPARING_HASH } from '@/lib/print-song';
 import type { OpenSong, SongListing } from '@/lib/library/library-song';
 import { analytics } from '@/lib/analytics';
 import { useFlashcardDeck } from '@/hooks/use-flashcard-deck';
@@ -632,15 +633,25 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       language: currentLanguage
     });
 
+    const showBlocked = () => toast({ title: "Couldn't open the print page", description: "Your browser blocked the new tab. Allow pop-ups for this site, then press Print again.", variant: "destructive" });
+
     let finalTranslatedLines = fullTranslationLines;
+    let printWindow: Window | null = null;
     if (!finalTranslatedLines) {
+      // Open the tab during the click: browsers block one opened after waiting for the translation.
+      printWindow = window.open(`/print-song${PRINT_PREPARING_HASH}`, '_blank');
+      if (!printWindow) {
+        showBlocked();
+        return;
+      }
       setIsLoadingFullTranslation(true);
       setShowTranslationSpinner(true);
-      const result = await buildFullTranslation();
+      const result = await buildFullTranslation().catch(() => ({ error: 'Could not translate the song. Please try again.' }));
       setIsLoadingFullTranslation(false);
       setShowTranslationSpinner(false);
 
       if ('error' in result) {
+        printWindow.close();
         toast({ title: "Translation Error", description: result.error, variant: "destructive" });
         return;
       }
@@ -648,22 +659,22 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       setFullTranslationLines(result);
     }
 
-    const printData = {
-      originalLines: lines,
+    const printData = buildSongPrint({
+      lines,
       translatedLines: finalTranslatedLines,
-      sourceLanguage: currentLanguage,
+      language: currentLanguage,
       title: contentTitle,
       artist: contentArtist,
-    };
+      notesFor: line => getCachedAnalysis(line, currentLanguage)?.explanation?.explanations ?? [],
+      cards: flashcards,
+    });
+    const url = `/print-song${buildPrintHash(printData)}`;
 
-    try {
-      const printWindow = window.open(`/print-song${buildPrintHash(printData)}`, '_blank');
-      if (!printWindow) {
-        toast({ title: "Popup Blocked?", description: "Could not open print page. Please check your browser's popup blocker settings.", variant: "destructive" });
-      }
-    } catch (error) {
-      console.error("Failed to open print window:", error);
-      toast({ title: "Error Opening Print Page", description: "Could not open print page.", variant: "destructive" });
+    if (printWindow) {
+      // If the reader closed the waiting tab, they changed their mind.
+      if (!printWindow.closed) printWindow.location.replace(url);
+    } else if (!window.open(url, '_blank')) {
+      showBlocked();
     }
   };
 

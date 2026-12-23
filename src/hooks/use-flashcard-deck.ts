@@ -6,6 +6,7 @@ import type { ExplanationItem, Flashcard, WordDetails } from '@/types/lyricsleap
 import { useToast } from '@/hooks/use-toast';
 import { getCachedAnalysis } from '@/lib/line-analysis-cache';
 import { buildPrintHash } from '@/lib/url-state';
+import { collectNotes } from '@/lib/print-song';
 import { analytics } from '@/lib/analytics';
 import { makeFlashcard, findLineIndexForTerm } from '@/lib/flashcards';
 import { eqIgnoreCase } from '@/lib/utils';
@@ -221,20 +222,8 @@ export function useFlashcardDeck({
   };
 
   /** Slang, idioms and references the song analysis already found, one per term. */
-  const collectSongNotes = (): ExplanationItem[] => {
-    const seen = new Set<string>();
-    const notes: ExplanationItem[] = [];
-    for (const line of new Set(lines)) {
-      if (!line.trim()) continue;
-      for (const note of getCachedAnalysis(line, currentLanguage)?.explanation?.explanations ?? []) {
-        const key = note.term.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        notes.push(note);
-      }
-    }
-    return notes;
-  };
+  const collectSongNotes = (): ExplanationItem[] =>
+    collectNotes(lines, line => getCachedAnalysis(line, currentLanguage)?.explanation?.explanations ?? []);
 
   /** Lyric line (and its translation) where a term first appears, for the card's example. */
   const lineContextFor = (term: string) => {
