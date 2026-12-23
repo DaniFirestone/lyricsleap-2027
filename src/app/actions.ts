@@ -8,11 +8,14 @@ import { detectAndTranslateMultilingual, type DetectAndTranslateMultilingualInpu
 import { detectGrammarPatterns as detectGrammarPatternsFlowFn, type GrammarPatternsInput, type GrammarPatternsOutput } from "@/ai/flows/detect-grammar-patterns-flow";
 import { generateExamples as generateExamplesFlowFn, type GenerateExamplesInput, type GenerateExamplesOutput } from "@/ai/flows/generate-examples-flow";
 import { vocabularyTriage as vocabularyTriageFlowFn, type VocabularyTriageInput, type VocabularyTriageOutput } from "@/ai/flows/vocabulary-triage-flow";
-import { analyzeSongChunk as analyzeSongChunkFlowFn, type AnalyzeSongChunkInput, type AnalyzeSongChunkOutput } from "@/ai/flows/analyze-song-chunk-flow";
+import type { AnalyzeSongChunkInput, AnalyzeSongChunkOutput } from "@/ai/flows/analyze-song-chunk-flow";
+import { cachedAnalyzeSongChunk } from "@/ai/cached-song-analysis";
 import { aiErrorMessage } from "@/ai/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
+import { findReadableSong } from "@/lib/library/library-store";
+import type { OpenSong } from "@/lib/library/library-song";
 
 // Cached flow wrappers
 const cachedTranslateText = withCache('translateText', CACHE_TTL.translation, translateTextFlowFn);
@@ -21,10 +24,6 @@ const cachedWordDeepDive = withCache('wordDeepDive', CACHE_TTL.deepDive, getWord
 const cachedMultilingual = withCache('multilingual', CACHE_TTL.multilingual, detectAndTranslateMultilingual);
 const cachedGrammarPatterns = withCache('grammarPatterns', CACHE_TTL.grammarPatterns, detectGrammarPatternsFlowFn);
 const cachedGenerateExamples = withCache('generateExamples', CACHE_TTL.examples, generateExamplesFlowFn);
-// Bump the version suffix whenever the analysis prompt or schema changes, so
-// answers cached under the old shape (7-day TTL, shared by all users) are not served.
-const SONG_ANALYSIS_CACHE_VERSION = 'v3';
-const cachedAnalyzeSongChunk = withCache(`songAnalysis-${SONG_ANALYSIS_CACHE_VERSION}`, CACHE_TTL.songAnalysis, analyzeSongChunkFlowFn);
 const cachedVocabularyTriage = withCache('vocabularyTriage', CACHE_TTL.vocabularyTriage, vocabularyTriageFlowFn);
 
 interface FeedbackData {
@@ -131,5 +130,19 @@ export async function analyzeSongChunk(input: AnalyzeSongChunkInput): Promise<An
     } catch (error) {
         console.error("Error in song analysis:", error);
         return { error: aiErrorMessage(error) };
+    }
+}
+
+/**
+ * A library song's lyrics, by slug. Visitors only get published songs; the
+ * signed-in admin can also open drafts, which is how previews work.
+ */
+export async function openLibrarySong(slug: string): Promise<{ song: OpenSong } | { error: string }> {
+    try {
+        const song = await findReadableSong(slug);
+        return song ? { song } : { error: "This song isn't available any more." };
+    } catch (error) {
+        console.error("Error opening library song:", error);
+        return { error: "Could not open this song. Please try again." };
     }
 }

@@ -6,6 +6,7 @@ export interface CacheBackend {
   get(key: string): Promise<{ result: unknown; expiry: number } | null>;
   set(key: string, payload: { result: unknown; expiry: number; updatedAt: number }): Promise<void>;
   addAudit(entry: Record<string, unknown>): Promise<void>;
+  delete?(key: string): Promise<void>;
 }
 
 const PROJECT_ID = 'lyricsleap-2027';
@@ -49,6 +50,9 @@ const adminBackend: CacheBackend = {
   async addAudit(entry) {
     await getAdminDb().collection('ai_audit_logs').add(entry);
   },
+  async delete(key) {
+    await getAdminDb().collection('ai_cache').doc(key).delete();
+  },
 };
 
 /** In-process only: used locally when no Google credentials are available. */
@@ -64,7 +68,7 @@ const noopBackend: CacheBackend = {
  * on a credentials lookup for every call and spam errors, so the L1 memory
  * cache is used alone.
  */
-const hasFirestoreAccess = Boolean(
+export const hasFirestoreAccess = Boolean(
   process.env.K_SERVICE || process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.FIRESTORE_EMULATOR_HOST,
 );
 
@@ -76,6 +80,8 @@ export function setCacheBackend(b: CacheBackend): void {
 
 const l1Cache = new Map<string, { result: unknown; expiry: number }>();
 const inflight = new Map<string, Promise<unknown>>();
+/** Cache writes still on their way, so a later write to the same key can wait its turn. */
+const pendingWrites = new Map<string, Promise<void>>();
 
 export const CACHE_TTL = {
   translation: 7 * 24 * 60 * 60 * 1000,
@@ -114,7 +120,7 @@ function sortedStringify(obj: unknown): string {
   return JSON.stringify(canonicalize(obj));
 }
 
-function makeCacheKey(flowName: string, input: unknown): string {
+export function makeCacheKey(flowName: string, input: unknown): string {
   return `${flowName}_${djb2Hash(sortedStringify(input))}`;
 }
 
@@ -143,9 +149,41 @@ async function getCachedResult<T>(key: string): Promise<{ value: T } | null> {
 function setCachedResult(key: string, result: unknown, ttlMs: number): void {
   const expiry = Date.now() + ttlMs;
   l1Cache.set(key, { result, expiry });
-  backend.set(key, { result, expiry, updatedAt: Date.now() }).catch((error) => {
-    console.error('Cache write error:', error);
-  });
+  const write: Promise<void> = backend
+    .set(key, { result, expiry, updatedAt: Date.now() })
+    .catch((error) => {
+      console.error('Cache write error:', error);
+    })
+    .finally(() => {
+      if (pendingWrites.get(key) === write) pendingWrites.delete(key);
+    });
+  pendingWrites.set(key, write);
+}
+
+/** Expiry for answers that should never be dropped (year 9999). */
+const KEEP_FOREVER = 253402300799000;
+
+/**
+ * Keeps an already cached answer for good instead of its normal TTL (library
+ * songs use this). Returns false when there is no cached answer to keep.
+ * Throws if the write fails, so the caller can say so.
+ */
+export async function keepCached(flowName: string, input: unknown): Promise<boolean> {
+  const key = makeCacheKey(flowName, input);
+  const cached = await getCachedResult(key);
+  if (!cached) return false;
+  await pendingWrites.get(key);
+  await backend.set(key, { result: cached.value, expiry: KEEP_FOREVER, updatedAt: Date.now() });
+  l1Cache.set(key, { result: cached.value, expiry: KEEP_FOREVER });
+  return true;
+}
+
+/** Removes a cached answer. */
+export async function forgetCached(flowName: string, input: unknown): Promise<void> {
+  const key = makeCacheKey(flowName, input);
+  await pendingWrites.get(key);
+  l1Cache.delete(key);
+  await backend.delete?.(key);
 }
 
 function summarizeUsage(usage: CallUsage[], durationMs: number): Record<string, unknown> {
