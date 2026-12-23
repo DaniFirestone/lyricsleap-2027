@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { declineSuggestion, finishPreparing, prepareSongPart, publishSong, removeSong, saveSong } from '@/app/admin/songs/actions';
+import { declineSuggestion, finishPreparing, prepareSongPart, publishSong, removeSong, saveSong, type TranslatedLine } from '@/app/admin/songs/actions';
+import { TranslationPreview } from '@/components/admin/TranslationPreview';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,12 +16,17 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { TEXT_LANGUAGES } from '@/lib/languages';
+import { planSong } from '@/lib/song-analysis';
 import { STATUS_LABELS, type LibrarySong } from '@/lib/library/library-song';
 
 const PARALLEL_PARTS = 3;
 
-/** Add or edit one library song. Without `song` it is a new one. */
-export function SongEditor({ song }: { song?: LibrarySong }) {
+/**
+ * Add or edit one library song. Without `song` it is a new one. Saving
+ * translates the song and shows the result line by line, before anything is
+ * published. A visitor's suggestion isn't translated until the admin asks.
+ */
+export function SongEditor({ song, justSaved = false }: { song?: LibrarySong; justSaved?: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState(song?.title ?? '');
   const [artist, setArtist] = useState(song?.artist ?? '');
@@ -35,6 +41,11 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [translations, setTranslations] = useState<ReadonlyMap<string, string>>(new Map());
+  const [progress, setProgress] = useState<string | null>(null);
+  const previewRef = useRef<HTMLElement>(null);
+  const savedLines = useMemo(() => planSong(saved.lyrics, saved.language).lines, [saved.lyrics, saved.language]);
 
   const dirty = title !== saved.title || artist !== saved.artist || language !== saved.language || lyrics !== saved.lyrics;
 
@@ -51,29 +62,62 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
     }
   };
 
-  /** Translates the song part by part and keeps the answers, so readers never wait for them. */
+  /** Translates the saved song part by part and fills the preview. Returns an error message, or null. */
+  const loadTranslations = async (slug: string): Promise<string | null> => {
+    const show = (lines: TranslatedLine[]) =>
+      setTranslations((prev) => new Map([...prev, ...lines.map((l) => [l.text, l.translation] as const)]));
+    setProgress('Translating…');
+    try {
+      const first = await prepareSongPart(slug, 0);
+      if ('error' in first) return first.error;
+      show(first.lines);
+      let next = 1;
+      let done = 1;
+      let failed: string | null = null;
+      const worker = async () => {
+        while (next < first.parts && !failed) {
+          const res = await prepareSongPart(slug, next++);
+          if ('error' in res) {
+            failed = res.error;
+          } else {
+            show(res.lines);
+            setProgress(`Translating… ${++done} of ${first.parts}`);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: PARALLEL_PARTS }, worker));
+      return failed;
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  /** Shows the translation of a just-saved version and keeps it, so readers never wait for it. */
   const prepare = async (slug: string, forVersion: number) => {
-    setBusy('Saving translations…');
-    const first = await prepareSongPart(slug, 0);
-    if ('error' in first) return setError(first.error);
-    let next = 1;
-    let done = 1;
-    let failed: string | null = null;
-    const worker = async () => {
-      while (next < first.parts && !failed) {
-        const part = next++;
-        const res = await prepareSongPart(slug, part);
-        if ('error' in res) failed = res.error;
-        else setBusy(`Saving translations… ${++done} of ${first.parts}`);
-      }
-    };
-    await Promise.all(Array.from({ length: PARALLEL_PARTS }, worker));
-    if (failed) return setError(`Some translations were not saved. Readers can still open the song. ${failed}`);
+    setBusy('Translating…');
+    // After the next paint, when the preview is on the page.
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const failed = await loadTranslations(slug);
+    if (failed) return setError(`Your song is saved, but some lines were not translated. ${failed}`);
     const finished = await finishPreparing(slug, forVersion);
     if ('error' in finished) return setError(finished.error);
     setPreparedVersion(forVersion);
-    setNotice('Saved. Translations are ready for readers.');
+    setNotice('Saved. The translation is ready for readers.');
   };
+
+  // Opening a song: show its saved translation, or make one if it was just added.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!song?.lyrics || opened.current) return;
+    opened.current = true;
+    if (song.preparedVersion === song.version) {
+      loadTranslations(song.slug).then((failed) => failed && setError(failed), () => setError('Could not load the translation.'));
+    } else if (justSaved) {
+      void run('Translating…', () => prepare(song.slug, song.version));
+    }
+    // Only once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Saves the form; returns the song's slug and version, or null after showing the error. */
   const save = async () => {
@@ -92,8 +136,8 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
   const handleSave = () => run('Saving…', async () => {
     const res = await save();
     if (!res) return;
-    if (!song) return router.replace(`/admin/songs/${res.slug}`);
-    if (published && res.version !== res.preparedVersion) await prepare(res.slug, res.version);
+    if (!song) return router.replace(`/admin/songs/${res.slug}?saved=1`);
+    if (res.version !== res.preparedVersion) await prepare(res.slug, res.version);
     else setNotice('Saved.');
   });
 
@@ -130,7 +174,8 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
     router.replace('/admin/songs');
   });
 
-  const needsPreparing = published && !dirty && version !== preparedVersion;
+  const needsPreparing = !dirty && !!saved.lyrics && version !== preparedVersion;
+  const showPreview = !!song && (progress !== null || translations.size > 0);
 
   return (
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
@@ -188,6 +233,10 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
         </p>
       </div>
 
+      {showPreview && (
+        <TranslationPreview ref={previewRef} lines={savedLines} translations={translations} progress={progress} outdated={dirty} />
+      )}
+
       <div aria-live="polite" className="min-h-5 text-sm">
         {error ? <p className="text-destructive">{error}</p>
           : <p className="text-muted-foreground">{busy ?? notice ?? (dirty && song ? 'You have unsaved changes.' : '')}</p>}
@@ -195,18 +244,18 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant={song ? 'outline' : 'default'} disabled={!!busy || !dirty}>
-          {song ? 'Save changes' : 'Save draft'}
+          {song ? 'Save changes' : 'Save and preview'}
         </Button>
         {song && (
           <>
             {!dirty && saved.lyrics && (
               <Button asChild variant="outline">
-                <Link href={`/?song=${song.slug}`} target="_blank">{published ? 'Open' : 'Preview'}</Link>
+                <Link href={`/?song=${song.slug}`} target="_blank">{published ? 'Open' : 'Open as a reader'}</Link>
               </Button>
             )}
             {needsPreparing && !busy && (
-              <Button type="button" variant="outline" onClick={() => run('Saving translations…', () => prepare(song.slug, version))}>
-                Save translations
+              <Button type="button" variant="outline" onClick={() => run('Translating…', () => prepare(song.slug, version))}>
+                Preview translation
               </Button>
             )}
             {published

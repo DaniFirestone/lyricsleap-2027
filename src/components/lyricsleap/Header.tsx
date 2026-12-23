@@ -1,6 +1,6 @@
 "use client";
 
-import { Zap, Plus, Settings, Shield, Trash2, Share2 } from 'lucide-react';
+import { ArrowUpRight, Zap, Plus, Settings, Shield, Trash2, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '../ui/button';
@@ -9,8 +9,39 @@ import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
 import { Separator } from '../ui/separator';
 import { usePreferences } from '@/contexts/PreferencesContext';
+import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { CitaHeaderLink } from '@/components/cita/CitaHeaderLink';
+
+/** Dani's Spanish conjugation site: a separate app, so it opens beside the song. */
+const VERBS_URL = 'https://verbs.lyricsleap.com';
+
+const navLinkClass = (active = false) =>
+  cn(
+    'inline-flex min-h-10 items-center whitespace-nowrap text-sm font-semibold underline-offset-8 decoration-2 transition-colors duration-200 hover:text-primary',
+    active ? 'text-primary underline' : 'text-muted-foreground',
+  );
+
+function HeaderNav({ pathname, hideHome, className }: { pathname: string | null; hideHome?: boolean; className?: string }) {
+  return (
+    <nav aria-label="Main" className={cn('items-center', className)}>
+      {!hideHome && (
+        <Link href="/" className={navLinkClass(pathname === '/')}>
+          Home
+        </Link>
+      )}
+      <CitaHeaderLink className={navLinkClass()} />
+      <a href={VERBS_URL} target="_blank" rel="noopener" className={navLinkClass()}>
+        Spanish verbs
+        <ArrowUpRight className="ml-0.5 h-3.5 w-3.5" aria-hidden />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
+      <Link href="/about" className={navLinkClass(pathname === '/about')}>
+        About
+      </Link>
+    </nav>
+  );
+}
 
 interface LyricsLeapHeaderProps {
   onRestart?: () => void;
@@ -35,42 +66,17 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
   return (
     <header className="py-5 px-6 bg-card/80 backdrop-blur-md border-b border-border/30">
       <div className="container mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-all duration-200 group">
+        <Link href="/" className="flex items-center gap-2 sm:gap-3 hover:opacity-90 transition-all duration-200 group">
           <div>
             <Zap className="h-9 w-9 text-primary transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
             <span className="text-primary">Lyrics</span><span className="text-foreground/70">Leap</span>
           </h1>
         </Link>
 
-        <div className="flex items-center gap-3">
-            <nav className="hidden sm:flex items-center gap-6 md:gap-8 mr-2">
-              <Link
-                href="/"
-                className={`text-sm font-semibold transition-all duration-200 hover:text-primary relative group ${
-                  pathname === '/' ? 'text-primary' : 'text-muted-foreground'
-                }`}
-              >
-                Home
-                {pathname === '/' && (
-                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-primary rounded-full" />
-                )}
-              </Link>
-              <Link
-                href="/about"
-                className={`text-sm font-semibold transition-all duration-200 hover:text-primary relative group ${
-                  pathname === '/about' ? 'text-primary' : 'text-muted-foreground'
-                }`}
-              >
-                About
-                {pathname === '/about' && (
-                  <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-primary rounded-full" />
-                )}
-              </Link>
-            </nav>
-
-            <CitaHeaderLink />
+        <div className="flex items-center gap-1 sm:gap-3">
+            <HeaderNav pathname={pathname} className="hidden lg:flex gap-8 mr-2" />
 
             <Popover>
               <PopoverTrigger asChild>
@@ -171,6 +177,8 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
             )}
         </div>
       </div>
+      {/* Phones and tablets: the same links in a row of their own. The logo is the way home. */}
+      <HeaderNav pathname={pathname} hideHome className="container mx-auto mt-2 -mb-3 flex justify-between gap-4 sm:justify-start sm:gap-8 lg:hidden" />
     </header>
   );
 }

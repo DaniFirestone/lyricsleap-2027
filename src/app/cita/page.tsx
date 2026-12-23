@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { PageMark } from '@/components/cita/PageMark';
+import { CitaAccountStatus } from '@/components/cita/CitaAccountStatus';
 import { useCitas } from '@/hooks/use-citas';
-import { addTodayBonus, todayBonus } from '@/lib/cita/collection';
+import { addTodayBonus, hasStarted, todayBonus } from '@/lib/cita/collection';
 import { greetingFor, untilLabel } from '@/lib/cita/format';
 import { BONUS_INCREMENT, buildQueue, localDayKey } from '@/lib/cita/queue';
 import { lemmaKey } from '@/lib/cita/word-stats';
@@ -48,9 +49,12 @@ export default function CitaHomePage() {
     <main className="flex min-h-[80vh] flex-col">
       <header className="flex items-center justify-between">
         <PageMark />
-        <Link href="/cita/library" className="text-[12px] tracking-[0.06em] text-cita-ink-2 hover:text-cita-ink">
-          library
-        </Link>
+        <span className="flex items-center gap-5">
+          <CitaAccountStatus />
+          <Link href="/cita/library" className="text-[12px] tracking-[0.06em] text-cita-ink-2 hover:text-cita-ink">
+            library
+          </Link>
+        </span>
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -65,6 +69,12 @@ export default function CitaHomePage() {
             <div className="mt-2 text-[12px] tracking-[0.04em] text-cita-ink-2">
               citas due{newCount > 0 ? ` · ${newCount} new` : ''}
             </div>
+            {!hasStarted(data) && (
+              <p className="mt-5 max-w-[340px] text-[13px] leading-relaxed text-cita-ink-2">
+                Palabra cita is your Spanish flashcards: a sentence with one word missing, and you type the word. Words
+                you save from songs show up here too.
+              </p>
+            )}
             <Link
               href="/cita/review"
               className="mt-8 inline-block rounded-md bg-cita-ink px-7 py-2.5 text-[13px] text-cita-paper hover:opacity-90"
