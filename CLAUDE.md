@@ -57,7 +57,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - *Core reading view*: `InteractiveTextView`, `ExplanationPanel`, `Header`
 - *Flashcards*: `FlashcardDeck`, `EditDetailsModal`
 - *Modals/panels*: `VocabularyTriageModal`, `WordDeepDivePanel`
-- *Chrome / misc*: `ContentUploader`, `AboutPageClient`, `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`
+- *Chrome / misc*: `ContentUploader`, `AboutPageContent` (short text in `src/data/whats-new.ts`; no version numbers or developer terms), `FeedbackForm`, `PrintSongButton`, `AppropriatenesBadge`
 
 Start screen (`ContentUploader`): song grid first with language chips for languages that have samples (`SAMPLE_SONGS_BY_LANGUAGE`, derived from the slug list), LUX as an album card, then one paste box with its own language picker and a small .txt upload link.
 

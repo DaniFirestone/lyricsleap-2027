@@ -27,24 +27,24 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
   const handleForget = () => {
     forgetLocalData();
     toast({
-      title: 'Saved data cleared',
-      description: 'Your stored lyrics and flashcards were removed from this browser. Your current tab is still intact.',
+      title: 'Saved song cleared',
+      description: 'It was removed from this browser. Your current tab is still intact, and saved words stay in palabra cita.',
     });
   };
 
   return (
-    <header className="py-5 px-6 bg-card/80 backdrop-blur-md border-b border-border/30">
+    <header className="py-5 px-4 sm:px-6 bg-card/80 backdrop-blur-md border-b border-border/30">
       <div className="container mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-all duration-200 group">
+        <Link href="/" className="flex items-center gap-2 sm:gap-3 hover:opacity-90 transition-all duration-200 group">
           <div>
-            <Zap className="h-9 w-9 text-primary transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12" />
+            <Zap className="h-7 w-7 sm:h-9 sm:w-9 text-primary transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground">
+          <h1 className="text-xl sm:text-3xl font-bold text-foreground">
             <span className="text-primary">Lyrics</span><span className="text-foreground/70">Leap</span>
           </h1>
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
             <nav className="hidden sm:flex items-center gap-6 md:gap-8 mr-2">
               <Link
                 href="/"
@@ -69,6 +69,13 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                 )}
               </Link>
             </nav>
+
+            {/* Phones: the full menu doesn't fit. While a song is open, About is in the page footer. */}
+            {!showRestartButton && pathname !== '/about' && (
+              <Link href="/about" className="flex h-10 items-center px-1 text-sm font-semibold text-muted-foreground hover:text-primary sm:hidden">
+                About
+              </Link>
+            )}
 
             <CitaHeaderLink />
 
@@ -97,8 +104,13 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                       </div>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {rememberSession 
-                          ? 'Your work is saved on this device for your next visit. We never see or store your data.' 
-                          : 'Your work is temporary and will be cleared when you close this tab. Nothing is saved to our servers.'}
+                          ? 'Your song is saved on this device for your next visit.'
+                          : 'Your song is cleared from this browser when you close the tab.'}{' '}
+                        Words you save to palabra cita stay on this device.
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                        Songs and text you open are sent to an AI (Claude, by Anthropic) to explain them, and a copy
+                        is kept on our servers to check quality. Please don&apos;t paste anything private.
                       </p>
                     </div>
                   </div>
@@ -108,10 +120,10 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
                       <Label htmlFor="remember-session" className="text-sm font-medium">
-                        Remember my work
+                        Remember my song
                       </Label>
                       <p className="text-[11px] text-muted-foreground mt-1 leading-tight">
-                        Keep my lyrics and flashcards persistent even after I close the browser.
+                        Keep my song here after I close the browser.
                       </p>
                     </div>
                     <Switch
@@ -130,7 +142,7 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                     className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 h-8"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    Clear all saved data
+                    Clear saved song
                   </Button>
                 </div>
               </PopoverContent>
