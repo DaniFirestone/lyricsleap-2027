@@ -335,9 +335,9 @@
 
 /*
  * palabra cita's sheet: cream paper and serif Spanish, with LyricsLeap's navy
- * ink, teal and Inter. Used by the /cita pages and the song's deck panel. By
- * day it also remaps LyricsLeap's own tokens, so shared buttons and cards fit
- * on cream; at night the sheet is LyricsLeap's card navy and needs no remap.
+ * ink, teal and Inter. Used by the /cita pages and the song's deck panel. It
+ * stays cream in the system's dark mode too, since LyricsLeap itself looks the
+ * same in both: cream always means your citas.
  */
 .cita-theme {
   --cita-paper: #FCF8EF;
@@ -361,46 +361,20 @@
   --cita-info-border: rgba(24, 95, 165, 0.24);
   --cita-font-serif: 'Iowan Old Style', 'Charter', Georgia, serif;
   --cita-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  /* LyricsLeap's shared tokens, so ui/ buttons and cards fit on cream. */
+  --background: 42 68% 96%;
+  --foreground: 217 53% 16%;
+  --card: 42 68% 96%;
+  --card-foreground: 217 53% 16%;
+  --muted: 42 50% 92%;
+  --muted-foreground: 218 20% 35%;
+  --border: 217 20% 80%;
+  --input: 217 20% 80%;
+  --destructive: 7 54% 43%;
   background: var(--cita-paper);
   color: var(--cita-ink);
   font-family: var(--cita-font-sans);
   line-height: 1.6;
-}
-
-@media not all and (prefers-color-scheme: dark) {
-  .cita-theme {
-    --background: 42 68% 96%;
-    --foreground: 217 53% 16%;
-    --card: 42 68% 96%;
-    --card-foreground: 217 53% 16%;
-    --muted: 42 50% 92%;
-    --muted-foreground: 218 20% 35%;
-    --border: 217 20% 80%;
-    --input: 217 20% 80%;
-    --destructive: 7 54% 43%;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .cita-theme {
-    --cita-paper: hsl(var(--card));
-    --cita-paper-2: hsl(var(--muted));
-    --cita-ink: #F2EFE8;
-    --cita-ink-2: #C3C9D4;
-    --cita-ink-3: #9AA5B8;
-    --cita-link: hsl(var(--primary));
-    --cita-rule: rgba(160, 180, 215, 0.18);
-    --cita-rule-2: rgba(160, 180, 215, 0.34);
-    --cita-success: #8FD0A0;
-    --cita-success-bg: rgba(143, 208, 160, 0.12);
-    --cita-success-border: rgba(143, 208, 160, 0.35);
-    --cita-error: #F09A88;
-    --cita-error-bg: rgba(240, 154, 136, 0.12);
-    --cita-error-border: rgba(240, 154, 136, 0.55);
-    --cita-info: #85B7EB;
-    --cita-info-bg: rgba(133, 183, 235, 0.1);
-    --cita-info-border: rgba(133, 183, 235, 0.3);
-  }
 }
 
 /* LyricsLeap's teal focus ring is too faint on cream. */
