@@ -1,0 +1,182 @@
+/* The printed song sheet. On screen the same sheet is the preview. */
+
+.song-sheet {
+  max-width: 8.5in;
+  margin: 1.5rem auto;
+  padding: 16mm 20mm;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  color: #000;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  line-height: 1.35;
+}
+
+.song-sheet-title {
+  font-family: inherit;
+  font-size: 1.9em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.song-sheet-artist {
+  margin-top: 0.2em;
+  font-size: 1.15em;
+  color: #444;
+}
+
+.song-sheet-pair {
+  display: grid;
+  /* Equal columns, so the fold falls exactly between the two languages. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 10mm;
+  padding: 0.1em 0;
+  break-inside: avoid;
+}
+
+.song-sheet-single {
+  padding: 0.1em 0;
+  break-inside: avoid;
+}
+
+.song-sheet-pair > p,
+.song-sheet-single > p {
+  position: relative;
+  overflow-wrap: break-word;
+}
+
+.song-sheet-languages {
+  margin-top: 1.4em;
+  padding-bottom: 0.35em;
+  border-bottom: 0.75pt solid #999;
+  font-size: 0.85em;
+  color: #444;
+  break-after: avoid;
+}
+
+.song-sheet-english {
+  color: #444;
+}
+
+.song-sheet-number {
+  position: absolute;
+  left: -8mm;
+  width: 6mm;
+  text-align: right;
+  font-size: 0.7em;
+  line-height: 2;
+  color: #666;
+}
+
+.song-sheet-verse {
+  margin-top: 0.9em;
+}
+
+.song-sheet-keep {
+  break-inside: avoid;
+}
+
+.song-sheet-extras {
+  margin-top: 1.8em;
+  padding-top: 0.9em;
+  border-top: 0.75pt solid #999;
+  font-size: 0.9em;
+}
+
+.song-sheet-extras h2 {
+  margin-bottom: 0.5em;
+  font-family: inherit;
+  font-size: 1.2em;
+  font-weight: 700;
+  break-after: avoid;
+}
+
+.song-sheet-extras dl {
+  columns: 2;
+  column-gap: 10mm;
+}
+
+.song-sheet-extras dl > div {
+  padding-bottom: 0.6em;
+}
+
+.song-sheet-extras dt {
+  font-weight: 700;
+}
+
+.song-sheet-extras dt small {
+  font-size: 0.85em;
+  font-weight: 400;
+  color: #555;
+}
+
+.song-sheet-extras dd {
+  color: #333;
+}
+
+.song-sheet-words > div {
+  display: flex;
+  gap: 0.6em;
+}
+
+.song-sheet-credit {
+  margin-top: 2em;
+  font-size: 8pt;
+  color: #555;
+}
+
+/* Phone preview: English under each line. Paper is always side by side. */
+@media screen and (max-width: 640px) {
+  .song-sheet {
+    margin: 0;
+    padding: 1.5rem 1.25rem 2rem 2rem;
+    border: 0;
+  }
+
+  .song-sheet-pair {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.3em 0;
+  }
+
+  .song-sheet-number {
+    left: -1.75rem;
+    width: 1.25rem;
+  }
+
+  .song-sheet-languages {
+    display: none;
+  }
+
+  .song-sheet-extras dl {
+    columns: 1;
+  }
+}
+
+/* A named page, so these margins never reach the other printable pages. */
+@page song-sheet {
+  margin: 14mm 10mm;
+
+  @bottom-center {
+    content: counter(page) ' / ' counter(pages);
+    font: 8pt Georgia, serif;
+    color: #555;
+  }
+}
+
+@media print {
+  .song-sheet-page {
+    background: #fff;
+  }
+
+  /* The app's body is a flex column, which some browsers split badly across pages. */
+  body:has(.song-sheet) {
+    page: song-sheet;
+    display: block !important;
+  }
+
+  .song-sheet {
+    max-width: none;
+    margin: 0;
+    padding: 0 10mm;
+    border: 0;
+  }
+}
