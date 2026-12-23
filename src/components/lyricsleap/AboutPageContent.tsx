@@ -27,12 +27,13 @@ export function AboutPageContent() {
           <div className="space-y-4">
             <h2 id="offline-heading" className={headingClass}>Then take it offline</h2>
             <p className="leading-relaxed text-foreground/90">
-              Print a song with the English beside every line, or save it as a PDF. Write in the margins, bring it to
-              class, or read along where there&apos;s no signal.
+              Print a song with the English beside every line, or save it as a PDF to read where there&apos;s no signal.
+              The slang notes and the words you saved from it come along too.
             </p>
-            <p className="text-sm text-muted-foreground">
-              Open a song and choose Print. To keep a PDF, choose that option in the print window.
+            <p className="leading-relaxed text-foreground/90">
+              Want to test yourself? Fold the page down the middle to hide the English.
             </p>
+            <p className="text-sm text-muted-foreground">Open a song and choose Print.</p>
           </div>
           <PrintedSheetPreview />
         </section>
