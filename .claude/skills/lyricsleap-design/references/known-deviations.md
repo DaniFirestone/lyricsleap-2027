@@ -24,6 +24,12 @@ Intentional divergences from [DEVELOPER_GUIDE.md](../../../../DEVELOPER_GUIDE.md
 **Guide rule** (diverged from): §Interactive Elements — guide prefers implicit pattern recognition before explicit grammar.
 **Why it stays**: the app has Spanish-specific grammar tooling (`grammar-labels.ts`, conjugation phrases, standard forms) that's genuinely useful to learners. Product decision: show grammar by default; let the user ignore what they don't need.
 
+### 4. Palabra cita's cream sheet and serif
+
+**Files**: `src/app/cita/**`, `src/components/cita/**`, [src/components/lyricsleap/FlashcardDeck.tsx](../../../../src/components/lyricsleap/FlashcardDeck.tsx) (anything inside `.cita-theme`).
+**Guide rule** (diverged from): the navy-only palette and single typeface.
+**Why it stays**: product decision (Dec 2026). Citas sit on a cream sheet with serif Spanish wherever they appear, inside LyricsLeap's navy, header and teal, so the two feel like one app and stay distinct.
+
 ---
 
 ## Adding a new deviation

@@ -124,8 +124,8 @@ function ReviewSession() {
 
 function Chrome({ left, newLeft, children }: { left: number; newLeft: number; children?: React.ReactNode }) {
   return (
-    <main className="flex min-h-[80vh] flex-col">
-      <header className="flex items-center justify-between border-b border-cita-rule pb-3.5 text-[12px] tracking-[0.06em] text-cita-ink-3">
+    <main className="flex flex-1 flex-col">
+      <header className="flex items-center justify-between border-b border-cita-rule pb-3.5 text-[13px] tracking-[0.06em] text-cita-ink-3">
         <PageMark size="sm" />
         <span>
           {left} left{newLeft > 0 ? ` · ${newLeft} new` : ''}
@@ -266,15 +266,15 @@ function Turn({
       {phase === 'input' && firstEncounter && (
         <div className="mt-3 flex items-center gap-2">
           <span className="inline-block h-px w-6 bg-cita-rule-2" aria-hidden="true" />
-          <span className="rounded-full border border-cita-rule-2 px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-cita-ink-2">
+          <span className="rounded-full border border-cita-rule-2 px-2 py-0.5 text-[13px] uppercase tracking-[0.12em] text-cita-ink-2">
             new
           </span>
-          <span className="font-cita-serif text-[12px] italic tracking-[0.04em] text-cita-ink-2">first time you&apos;ve seen this word</span>
+          <span className="font-cita-serif text-[13px] italic tracking-[0.04em] text-cita-ink-2">first time you&apos;ve seen this word</span>
         </div>
       )}
 
       {(showTranslation || phase === 'reveal') && (
-        <div className="mt-4 font-cita-serif text-[13px] italic leading-relaxed text-cita-ink-3">
+        <div className="mt-4 font-cita-serif text-[14px] italic leading-relaxed text-cita-ink-3">
           {sentence.translation ? (
             <>
               <span className="mr-1.5 not-italic tracking-[0.08em]">translation</span>
@@ -292,7 +292,7 @@ function Turn({
 
       {showOptions && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11px] tracking-[0.08em] text-cita-ink-3">options</span>
+          <span className="mr-1 text-[13px] tracking-[0.08em] text-cita-ink-3">options</span>
           {choices.map(opt => {
             const isAnswer = opt === sentence.answer;
             const picked = phase === 'reveal' && opt === value;
@@ -323,7 +323,7 @@ function Turn({
             {!showTranslation && <Hint onClick={translate}>Translate</Hint>}
             {!showOptions && distractors.length > 0 && <Hint onClick={options}>Show options</Hint>}
           </div>
-          <div className="mt-auto flex items-center justify-between pt-6 text-[11px] tracking-[0.06em] text-cita-ink-3">
+          <div className="mt-auto flex items-center justify-between pt-6 text-[13px] tracking-[0.06em] text-cita-ink-3">
             {onUndo ? (
               <button type="button" onClick={onUndo} className="hover:text-cita-ink">
                 undo last rating
@@ -342,7 +342,7 @@ function Turn({
           {result.shortNote && (
             <div
               className={cn(
-                'mt-3 self-start font-cita-serif text-[12px] italic leading-snug',
+                'mt-3 self-start font-cita-serif text-[13px] italic leading-snug',
                 result.isCorrect
                   ? 'rounded-md border border-cita-info-border bg-cita-info-bg px-2 py-1 text-cita-info'
                   : 'text-cita-error',
@@ -352,7 +352,7 @@ function Turn({
             </div>
           )}
           {detailed && sentence.pos && (
-            <div className="mt-3 text-[11px] tracking-[0.08em] text-cita-ink-3">
+            <div className="mt-3 text-[13px] tracking-[0.08em] text-cita-ink-3">
               <span className="font-cita-serif italic" lang="es">
                 {sentence.lemma}
               </span>{' '}
@@ -360,7 +360,7 @@ function Turn({
             </div>
           )}
           {sentence.source.kind === 'song' && (
-            <div className="mt-2 font-cita-serif text-[12px] italic text-cita-ink-3">
+            <div className="mt-2 font-cita-serif text-[13px] italic text-cita-ink-3">
               from {sentence.source.title}
               {sentence.source.artist ? ` · ${sentence.source.artist}` : ''}
               {sentence.source.slug && (
@@ -378,7 +378,7 @@ function Turn({
           )}
           <RatingRow className="mt-8" isCorrect={result.isCorrect} hintsUsed={hintsUsed} onRate={rate} />
           {detailed && (
-            <div className="mt-3 hidden text-center text-[11px] tracking-[0.06em] text-cita-ink-3 md:block">
+            <div className="mt-3 hidden text-center text-[13px] tracking-[0.06em] text-cita-ink-3 md:block">
               <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> rate
             </div>
           )}
@@ -393,7 +393,7 @@ function Hint({ children, onClick }: { children: React.ReactNode; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className="rounded-md border border-cita-rule px-2.5 py-1 text-[11px] tracking-[0.02em] text-cita-ink-2 hover:border-cita-rule-2"
+      className="rounded-md border border-cita-rule px-2.5 py-1 text-[13px] tracking-[0.02em] text-cita-ink-2 hover:border-cita-rule-2"
     >
       {children}
     </button>
@@ -410,7 +410,7 @@ function Done({ count, newCount, mode, onUndo }: { count: number; newCount: numb
           ? `${count} reviewed · ${newCount} new word${newCount === 1 ? '' : 's'} today`
           : `${count} today · see you tomorrow`;
   return (
-    <main className="flex min-h-[80vh] flex-col">
+    <main className="flex flex-1 flex-col">
       <header className="pb-3.5">
         <PageMark size="sm" />
       </header>
@@ -418,8 +418,8 @@ function Done({ count, newCount, mode, onUndo }: { count: number; newCount: numb
         <div className="font-cita-serif text-[28px] italic leading-tight" lang="es">
           {mode === 'extra' ? 'cita extra cumplida' : count === 0 ? 'hasta tu próxima cita' : 'cita cumplida'}
         </div>
-        <div className="mt-4 text-[13px] tracking-[0.04em] text-cita-ink-3">{sub}</div>
-        <div className="mt-10 flex gap-6 text-[12px] tracking-[0.04em] text-cita-ink-3">
+        <div className="mt-4 text-[14px] tracking-[0.04em] text-cita-ink-3">{sub}</div>
+        <div className="mt-10 flex gap-6 text-[13px] tracking-[0.04em] text-cita-ink-3">
           {onUndo && (
             <button type="button" onClick={onUndo} className="underline-offset-4 hover:text-cita-ink hover:underline">
               undo last rating

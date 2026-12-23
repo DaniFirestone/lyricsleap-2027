@@ -26,7 +26,7 @@ function signInError(err: unknown): string | null {
   return err instanceof Error ? err.message : 'Sign-in failed.';
 }
 
-const label = 'text-[11px] tracking-[0.06em] text-cita-ink-3';
+const label = 'text-[13px] tracking-[0.06em] text-cita-ink-3';
 const link = 'underline underline-offset-4 decoration-cita-rule-2 hover:text-cita-ink';
 
 /**
@@ -76,19 +76,19 @@ export function CitaAccountPanel() {
 
   return (
     <section aria-labelledby="cita-account" className="space-y-3">
-      <h2 id="cita-account" className={label}>
-        Account <span className="ml-1 rounded-sm border border-cita-rule px-1 py-px text-[10px]">beta</span>
+      <h2 id="cita-account" className={`font-cita-sans font-normal ${label}`}>
+        Account <span className="ml-1 rounded-sm border border-cita-rule px-1 py-px text-[13px]">beta</span>
       </h2>
 
       {account === undefined ? (
-        <p className="text-[13px] text-cita-ink-3">Checking…</p>
+        <p className="text-[14px] text-cita-ink-3">Checking…</p>
       ) : account ? (
         <>
           <p className="flex items-center gap-2 font-cita-serif text-[16px]">
             <span aria-hidden className="h-2 w-2 rounded-full bg-cita-success" />
             Signed in as {account.email}
           </p>
-          <p className="text-[12px] leading-snug text-cita-ink-2">
+          <p className="text-[13px] leading-snug text-cita-ink-2">
             Your citas sync to this account, so they follow you to any device where you sign in.
           </p>
           <p className={label} aria-live="polite">
@@ -105,7 +105,7 @@ export function CitaAccountPanel() {
               </button>
             )}
           </p>
-          <button type="button" disabled={busy} onClick={signOut} className={`text-[13px] text-cita-ink-2 ${link}`}>
+          <button type="button" disabled={busy} onClick={signOut} className={`text-[14px] text-cita-ink-2 ${link}`}>
             Sign out
           </button>
           <p className={label}>Signing out keeps your citas on this device.</p>
@@ -116,12 +116,12 @@ export function CitaAccountPanel() {
             <span aria-hidden className="h-2 w-2 rounded-full border border-cita-ink-3" />
             Not signed in
           </p>
-          <p className="text-[12px] leading-snug text-cita-ink-2">
+          <p className="text-[13px] leading-snug text-cita-ink-2">
             Your citas are saved only in this browser on this device. Accounts are in beta: with one, your citas
             follow you to any device.
           </p>
           {notInBeta !== null ? (
-            <p className="text-[12px] text-cita-ink">
+            <p className="text-[13px] text-cita-ink">
               {notInBeta ? `${notInBeta} doesn’t have an account yet.` : 'That Google account doesn’t have an account yet.'}{' '}
               Ask for one below.
             </p>
@@ -130,14 +130,14 @@ export function CitaAccountPanel() {
               type="button"
               disabled={busy}
               onClick={signIn}
-              className="rounded-md bg-cita-ink px-5 py-2 text-[13px] text-cita-paper hover:opacity-90 disabled:opacity-60"
+              className="rounded-xl bg-cita-accent px-5 py-2.5 text-[14px] font-semibold text-cita-on-accent hover:opacity-90 disabled:opacity-60"
             >
               {busy ? 'Signing in…' : 'Sign in with Google'}
             </button>
           )}
-          {error && <p className="text-[12px] text-cita-error">{error}</p>}
+          {error && <p className="text-[13px] text-cita-error">{error}</p>}
           {!asking ? (
-            <p className="text-[12px] text-cita-ink-2">
+            <p className="text-[13px] text-cita-ink-2">
               No account yet?{' '}
               <button type="button" onClick={() => setAsking(true)} className={link}>
                 Ask for one
@@ -149,7 +149,7 @@ export function CitaAccountPanel() {
         </>
       )}
 
-      <details className="text-[12px] text-cita-ink-2">
+      <details className="text-[13px] text-cita-ink-2">
         <summary className="cursor-pointer text-cita-ink-3 hover:text-cita-ink">What an account saves</summary>
         <p className="mt-2 leading-snug">
           Your email address, the citas you saved from songs (the lyric line and the word you picked), your review
@@ -170,7 +170,7 @@ function AccountRequestForm({ initialEmail }: { initialEmail: string }) {
 
   if (state === 'sent') {
     return (
-      <p className="rounded-md border border-cita-rule p-3 text-[12px] text-cita-ink" role="status">
+      <p className="rounded-md border border-cita-rule p-3 text-[13px] text-cita-ink" role="status">
         Thanks, your request is in. You&apos;ll hear back at {email}. Once you&apos;re in, sign in here with that Google
         account.
       </p>
@@ -178,7 +178,7 @@ function AccountRequestForm({ initialEmail }: { initialEmail: string }) {
   }
 
   const field =
-    'w-full rounded-md border border-cita-rule bg-transparent px-3 py-2 text-[13px] text-cita-ink placeholder:text-cita-ink-3 focus:border-cita-ink-3 focus:outline-none';
+    'w-full rounded-md border border-cita-rule bg-transparent px-3 py-2 text-[14px] text-cita-ink placeholder:text-cita-ink-3 focus:border-cita-ink-3 focus:outline-none';
 
   return (
     <form
@@ -196,7 +196,7 @@ function AccountRequestForm({ initialEmail }: { initialEmail: string }) {
         }
       }}
     >
-      <p className="text-[12px] text-cita-ink-2">Ask for an account. Use the email of the Google account you&apos;ll sign in with.</p>
+      <p className="text-[13px] text-cita-ink-2">Ask for an account. Use the email of the Google account you&apos;ll sign in with.</p>
       <label className="block">
         <span className="sr-only">Email</span>
         <input
@@ -224,11 +224,11 @@ function AccountRequestForm({ initialEmail }: { initialEmail: string }) {
           className={field}
         />
       </label>
-      {error && <p className="text-[12px] text-cita-error">{error}</p>}
+      {error && <p className="text-[13px] text-cita-error">{error}</p>}
       <button
         type="submit"
         disabled={state === 'sending'}
-        className="rounded-md border border-cita-ink-3 px-4 py-1.5 text-[13px] text-cita-ink hover:bg-cita-paper-2 disabled:opacity-60"
+        className="rounded-md border border-cita-ink-3 px-4 py-1.5 text-[14px] text-cita-ink hover:bg-cita-paper-2 disabled:opacity-60"
       >
         {state === 'sending' ? 'Sending…' : 'Send request'}
       </button>

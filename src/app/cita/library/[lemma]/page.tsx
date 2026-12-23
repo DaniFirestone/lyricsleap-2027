@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { Dots } from '@/components/cita/Dots';
-import { PageMark } from '@/components/cita/PageMark';
 import { usePreferences } from '@/contexts/PreferencesContext';
 import { useCitas } from '@/hooks/use-citas';
 import { agoLabel, dueLabel, filledSentence } from '@/lib/cita/format';
@@ -38,22 +36,9 @@ export default function CitaWordPage() {
   const head = rows[0]?.s;
 
   return (
-    <main className="flex min-h-[80vh] flex-col">
-      <header className="flex items-center justify-between border-b border-cita-rule pb-3.5 text-[12px] tracking-[0.06em] text-cita-ink-3">
-        <Link href="/cita" aria-label="palabra cita home">
-          <PageMark size="sm" />
-        </Link>
-        <span>
-          <Link href="/cita/library" className="hover:text-cita-ink">
-            library
-          </Link>{' '}
-          / <span className="text-cita-ink-2">{raw}</span>
-        </span>
-        <span className="w-6" />
-      </header>
-
+    <main className="flex flex-1 flex-col">
       {isReady && !head ? (
-        <p className="mx-auto mt-12 max-w-[540px] font-cita-serif text-[13px] italic text-cita-ink-3">
+        <p className="mx-auto mt-12 max-w-[540px] font-cita-serif text-[14px] italic text-cita-ink-3">
           No sentences for &ldquo;{raw}&rdquo; yet.
         </p>
       ) : (
@@ -64,8 +49,8 @@ export default function CitaWordPage() {
                 {head.lemma}
               </div>
               <div className="mt-2 font-cita-serif text-[16px] italic text-cita-ink-2">{head.gloss}</div>
-              {detailed && head.pos && <div className="mt-1.5 text-[11px] tracking-[0.08em] text-cita-ink-3">{head.pos}</div>}
-              <div className="mt-4 flex items-center gap-3 text-[11px] tracking-[0.06em] text-cita-ink-3">
+              {detailed && head.pos && <div className="mt-1.5 text-[13px] tracking-[0.08em] text-cita-ink-3">{head.pos}</div>}
+              <div className="mt-4 flex items-center gap-3 text-[13px] tracking-[0.06em] text-cita-ink-3">
                 {detailed && <Dots filled={agg ? strengthDots(agg.stability) : 0} size={8} />}
                 <span>{agg ? `${agg.state} · ${dueLabel(agg.nextDue)}` : 'not met yet'}</span>
               </div>
@@ -80,14 +65,14 @@ export default function CitaWordPage() {
               </div>
             )}
 
-            <div className="mt-5 text-[11px] tracking-[0.08em] text-cita-ink-3">sentences</div>
+            <div className="mt-5 text-[13px] tracking-[0.08em] text-cita-ink-3">sentences</div>
             <div className="mt-2">
               {rows.map(({ s, c }) => (
                 <div key={s.id} className={cn('border-b border-cita-rule py-3', !c?.firstSeen && 'opacity-40')}>
                   <div className="font-cita-serif text-[15px] leading-snug" lang="es">
                     {c?.firstSeen ? filledSentence(s) : s.text.replace('[____]', '·····')}
                   </div>
-                  <div className="mt-1.5 text-[11px] tracking-[0.04em] text-cita-ink-3">
+                  <div className="mt-1.5 text-[13px] tracking-[0.04em] text-cita-ink-3">
                     {s.source.kind === 'song' ? `from ${s.source.title} · ` : ''}
                     {c?.lastAttempt
                       ? `${c.lastAttempt.rating === 'again' ? 'forgot' : c.lastAttempt.rating} · ${agoLabel(c.lastAttempt.ratedAt)} · ${dueLabel(c.reviewState.due)}`
@@ -107,7 +92,7 @@ function Stat({ n, label }: { n: string; label: string }) {
   return (
     <div>
       <div className="font-cita-serif text-[22px] leading-tight">{n}</div>
-      <div className="mt-0.5 text-[11px] tracking-[0.06em] text-cita-ink-3">{label}</div>
+      <div className="mt-0.5 text-[13px] tracking-[0.06em] text-cita-ink-3">{label}</div>
     </div>
   );
 }

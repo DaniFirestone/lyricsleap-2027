@@ -26,7 +26,7 @@ export function RatingRow({
           type="button"
           onClick={() => onRate(r)}
           className={cn(
-            'flex-1 py-2 text-[12px]',
+            'flex-1 py-2 text-[13px]',
             r === 'again' ? 'text-cita-error' : r === 'easy' ? 'text-cita-success' : 'text-cita-ink-2 hover:text-cita-ink',
           )}
         >
