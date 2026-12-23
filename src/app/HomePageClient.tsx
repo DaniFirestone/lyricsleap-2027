@@ -11,7 +11,7 @@ import { EditDetailsModal } from '@/components/lyricsleap/EditDetailsModal';
 import { VocabularyTriageModal } from '@/components/lyricsleap/VocabularyTriageModal';
 import { WordDeepDivePanel } from '@/components/lyricsleap/WordDeepDivePanel';
 import { getFullTranslation, getMultilingualTranslation, getWordDeepDive, analyzeSongChunk } from '@/app/actions';
-import { planSongAnalysis, chunkRequest, buildLineAnalysis, type LineAnalysis } from '@/lib/song-analysis';
+import { planSong, planSongAnalysis, chunkRequest, buildLineAnalysis, type LineAnalysis } from '@/lib/song-analysis';
 import { SongAnalysisRunner } from '@/lib/song-analysis-runner';
 import type { AIExplanation, Flashcard, WordDetails, WordDeepDive } from '@/types/lyricsleap';
 import { useToast } from "@/hooks/use-toast";
@@ -19,7 +19,8 @@ import { getCachedAnalysis, setCachedAnalysis, clearAnalysisCache } from '@/lib/
 import { readSession, writeSession } from '@/lib/session-storage';
 import { isPanelName, buildContentShareHash, readContentShareHash, buildDeckShareHash, readDeckShareHash, buildPrintHash, SHARE_URL_SOFT_CAP } from '@/lib/url-state';
 import { SAMPLE_SONGS_BY_SLUG, getSampleSongByLyrics, getSampleSongSlugByLyrics } from '@/lib/sample-song-slugs';
-import { normalizeText, splitLines, splitWords } from '@/lib/song-tokenize';
+import { splitWords } from '@/lib/song-tokenize';
+import type { OpenSong, SongListing } from '@/lib/library/library-song';
 import { analytics } from '@/lib/analytics';
 import { useFlashcardDeck } from '@/hooks/use-flashcard-deck';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -49,7 +50,14 @@ const FeedbackForm = dynamic(
 );
 
 
-export default function HomePageClient() {
+interface HomePageClientProps {
+  /** Songs published from /admin/songs, for the start screen. */
+  librarySongs?: SongListing[];
+  /** The library song a /?song=<slug> link points to. */
+  linkedSong?: OpenSong | null;
+}
+
+export default function HomePageClient({ librarySongs, linkedSong }: HomePageClientProps) {
   const { setTheme } = useTheme();
   const {
     preferredLanguage,
@@ -65,6 +73,9 @@ export default function HomePageClient() {
   const [contentTitle, setContentTitle] = useState<string>("Imported Content");
   const [contentArtist, setContentArtist] = useState<string | undefined>(undefined);
   const [contentLanguages, setContentLanguages] = useState<string | undefined>(undefined);
+  /** Set when a library song is open; built-in songs are recognized by their lyrics. */
+  const [librarySlug, setLibrarySlug] = useState<string | undefined>(undefined);
+  const songSlug = librarySlug ?? getSampleSongSlugByLyrics(originalText) ?? undefined;
 
   const [selectedLineIndex, setSelectedLineIndex] = useState<number | null>(null);
   const [selectedWord, setSelectedWord] = useState<{ word: string; lineIndex: number; wordIndex: number } | null>(null);
@@ -105,7 +116,7 @@ export default function HomePageClient() {
     handleAddToFlashcards, handleQuickAddToFlashcards, handleRemoveFlashcard, handleRemoveFlashcardByTerm,
     handlePrintFlashcards, handleBuildDeck, handleCreateFlashcardsFromTriage, triage,
   } = useFlashcardDeck({
-    lines, originalText, currentLanguage, contentTitle, contentArtist,
+    lines, originalText, currentLanguage, contentTitle, contentArtist, songSlug,
     selectedLineIndex, selectedLineTranslation, lineWordDetails,
   });
 
@@ -208,9 +219,11 @@ export default function HomePageClient() {
     } else if (sharedDeck) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } else if (hasSongSlug) {
-      // Share links (/s/<slug> redirects to /?song=<slug>) open that sample song.
+      // Share links (/s/<slug> redirects to /?song=<slug>) open that built-in or library song.
       const song = SAMPLE_SONGS_BY_SLUG[urlParams.get('song')!];
       if (song) handleContentSubmit(song.lyrics, song.language, song.title, song.artist, song.languages);
+      else if (linkedSong) handleLoadSampleSong(linkedSong);
+      else toast({ title: "This song isn't available", description: 'It may have been taken down. Pick another one below.' });
     } else {
       const snap = readSession();
       if (snap) {
@@ -253,8 +266,7 @@ export default function HomePageClient() {
 
   const showLearnReviewSections = !!originalText;
 
-  const handleContentSubmit = async (text: string, language: string, title?: string, artist?: string, languages?: string) => {
-
+  const handleContentSubmit = async (text: string, language: string, title?: string, artist?: string, languages?: string, slug?: string) => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
@@ -264,7 +276,7 @@ export default function HomePageClient() {
       prefetchTimerRef.current = null;
     }
 
-    const newLines = splitLines(normalizeText(text));
+    const { lines: newLines, songText, chunks } = planSong(text, language);
     let finalTitle = title;
     let finalArtist = artist;
     if (!title) {
@@ -285,10 +297,9 @@ export default function HomePageClient() {
     songAnalysisRef.current?.cancel();
     songAnalysisRef.current = null;
     if (newLines.some(l => l.trim())) {
-      const songText = newLines.join('\n');
       const analysisStarted = Date.now();
       songAnalysisRef.current = new SongAnalysisRunner({
-        chunks: planSongAnalysis(newLines, language),
+        chunks,
         language,
         analyze: async (chunk) => {
           const res = await analyzeSongChunk(
@@ -313,6 +324,7 @@ export default function HomePageClient() {
     }
 
     setOriginalText(text);
+    setLibrarySlug(slug);
     setCurrentLanguage(language);
 
     if (title) {
@@ -695,8 +707,8 @@ export default function HomePageClient() {
     }
   };
 
-  const handleLoadSampleSong = (song: { lyrics: string; language: string; title: string; artist: string; languages?: string }) => {
-    handleContentSubmit(song.lyrics, song.language, song.title, song.artist, song.languages);
+  const handleLoadSampleSong = (song: { lyrics: string; language: string; title: string; artist: string; languages?: string; slug?: string }) => {
+    handleContentSubmit(song.lyrics, song.language, song.title, song.artist, song.languages, song.slug);
   };
 
   const handleSaveDetails = (newTitle: string, newArtist?: string) => {
@@ -765,9 +777,8 @@ export default function HomePageClient() {
 
   const handleShareContent = async () => {
     if (!originalText.trim()) return;
-    const slug = getSampleSongSlugByLyrics(originalText);
-    const shareUrl = slug
-      ? `${window.location.origin}/?song=${encodeURIComponent(slug)}`
+    const shareUrl = songSlug
+      ? `${window.location.origin}/?song=${encodeURIComponent(songSlug)}`
       : `${window.location.origin}/${buildContentShareHash({
           text: originalText,
           title: contentTitle,
@@ -781,11 +792,11 @@ export default function HomePageClient() {
       successTitle: 'Share link copied',
       successDescription: 'Paste it anywhere — anyone who opens it loads the same content.',
       analyticsEvent: 'share_content_link',
-      analyticsProps: { is_sample: !!slug },
+      analyticsProps: { is_sample: !!songSlug },
     });
   };
 
-  const isSampleSong = !!getSampleSongSlugByLyrics(originalText);
+  const isSampleSong = !!songSlug;
 
   // Below xl the insights panel is under the lyrics; track whether it's on screen
   // so the bottom bar only shows while it isn't.
@@ -915,6 +926,7 @@ export default function HomePageClient() {
               <ContentUploader 
                 onContentSubmit={handleContentSubmit}
                 onLoadSampleSong={handleLoadSampleSong}
+                librarySongs={librarySongs}
                 currentLanguage={currentLanguage}
                 onLanguageChange={setCurrentLanguage}
               />
@@ -965,6 +977,12 @@ export default function HomePageClient() {
           {isClient && <span>LyricsLeap &copy; {year}</span>}
           <span>·</span>
           <a href="/about" className="text-primary hover:text-primary/80 transition-colors">About &amp; Feedback</a>
+          {librarySlug && (
+            <>
+              <span>·</span>
+              <a href={`/about?report=${librarySlug}#feedback`} className="text-primary hover:text-primary/80 transition-colors">Report this song</a>
+            </>
+          )}
         </div>
       </footer>
       </div>

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { LyricsLeapHeader } from '@/components/lyricsleap/Header';
 import { AdminSignOut } from '@/components/admin/AdminSignIn';
 import { FeedbackCountBadge } from '@/components/admin/FeedbackCountBadge';
-import type { AdminUser } from '@/lib/admin-auth';
+import { adminFirestore, type AdminUser } from '@/lib/admin-auth';
+import { countWaitingSongs } from '@/lib/library/library-store';
 import { countNewFeedback } from '@/lib/admin-feedback';
 
 /**
@@ -19,7 +20,10 @@ export async function AdminShell({
   newFeedback?: number;
   children: React.ReactNode;
 }) {
-  const count = newFeedback ?? (await countNewFeedback(admin.uid));
+  const [count, waiting] = await Promise.all([
+    newFeedback ?? countNewFeedback(admin.uid),
+    countWaitingSongs(adminFirestore()),
+  ]);
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <LyricsLeapHeader />
@@ -27,10 +31,13 @@ export async function AdminShell({
         <div className="container mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-sm sm:px-8">
           <nav className="flex items-center gap-4">
             <Link href="/admin" className="font-semibold text-primary">Admin</Link>
+            <Link href="/admin/songs" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
+              Songs <FeedbackCountBadge count={waiting} what="songs waiting" />
+            </Link>
             <Link href="/admin/feedback" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
               Feedback <FeedbackCountBadge count={count} />
             </Link>
-            <Link href="/admin/audit" className="text-muted-foreground hover:text-foreground">AI audit log</Link>
+            <Link href="/admin/audit" className="text-muted-foreground hover:text-foreground">AI log</Link>
           </nav>
           <div className="flex items-center gap-2 text-muted-foreground">
             <span className="hidden sm:inline">{admin.email}</span>
