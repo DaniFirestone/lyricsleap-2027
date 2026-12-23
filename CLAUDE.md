@@ -41,6 +41,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
   - `admin/songs` — the song library: add, edit, preview, publish, unpublish, delete (actions in `admin/songs/actions.ts`, form in `src/components/admin/SongEditor.tsx`)
   - `suggest/` — public "Suggest a song" form; saves a waiting song for `/admin/songs`
   - `s/[slug]` — share links for sample and library songs
+  - `video/` — the promo video (`public/video/`); not linked from the nav yet
   - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. A cream sheet on LyricsLeap's navy, under LyricsLeap's header (`CitaFrame`, which also has the Today / Library / Settings tabs; the header hides on phones during a review). `.cita-theme` in `globals.css` holds the look: `cita-*` Tailwind colors, `font-cita-serif` for Spanish, Inter for English, teal `cita-accent` for the main button. By day it remaps the shared tokens so `ui/` components fit on cream; in the system's dark mode the sheet is LyricsLeap's card navy. The song's deck panel (`FlashcardDeck`) uses the same `.cita-theme`, so cream always means your citas. Keep small text at 13px or more; components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header calls it "Flashcards" (`CitaHeaderLink`), with the count due once the learner has started (`hasStarted`); the nav in `Header.tsx` also links the separate verbs site, verbs.lyricsleap.com.
 
 ### `src/ai/`
