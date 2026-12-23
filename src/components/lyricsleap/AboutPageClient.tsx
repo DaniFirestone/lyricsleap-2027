@@ -81,7 +81,7 @@ export function AboutPageClient() {
             </CardContent>
           </Card>
           
-          {isClient && <FeedbackForm />}
+          <div id="feedback" className="scroll-mt-4">{isClient && <FeedbackForm />}</div>
 
           <Card>
             <CardHeader>

@@ -1,6 +1,6 @@
 /**
- * The song library: songs the admin publishes from /admin/songs, kept in the
- * Firestore `songs` collection. The document id is the song's slug and never
+ * The song library: songs the admin adds or approves in /admin/songs, kept in
+ * the Firestore `songs` collection together with visitors' suggestions. The document id is the song's slug and never
  * changes, so share links and citas survive edits. (The built-in songs are
  * separate, in `sample-song-slugs.ts`.)
  *
@@ -9,7 +9,21 @@
 import { z } from 'zod';
 import { TEXT_LANGUAGES } from '@/lib/languages';
 
-export type SongStatus = 'draft' | 'published';
+/**
+ * `waiting`: suggested by a visitor, not decided yet (the admin badge and the
+ * phone widget count these). `declined`: kept only as artist and title, so a
+ * repeat request doesn't come back as new.
+ */
+export type SongStatus = 'waiting' | 'draft' | 'published' | 'declined';
+const STATUSES: readonly string[] = ['waiting', 'draft', 'published', 'declined'];
+
+export const STATUS_LABELS: Record<SongStatus, string> = {
+  waiting: 'Waiting', draft: 'Draft', published: 'Published', declined: 'Declined',
+};
+
+export function toStatus(value: unknown): SongStatus {
+  return STATUSES.includes(value as string) ? (value as SongStatus) : 'draft';
+}
 
 export interface LibrarySong {
   slug: string;
@@ -26,6 +40,12 @@ export interface LibrarySong {
   updatedAt: number;
   /** When it was last published; 0 = never. */
   publishedAt: number;
+  /** How many times visitors suggested it; 0 = added by the admin. */
+  requests: number;
+  /** The submitter says it may be published. Their word, not proof. */
+  cleared: boolean;
+  /** The submitter's email, if they left one. Only the admin sees it. */
+  email: string;
 }
 
 /** What the start screen needs to list a song. No lyrics. */
@@ -51,6 +71,22 @@ export const SongInputSchema = z.object({
   lyrics: requiredText('Lyrics', 20000),
 });
 export type SongInput = z.infer<typeof SongInputSchema>;
+
+/** What a visitor sends from /suggest. Lyrics and email count only when the song is marked as cleared. */
+export const SuggestionSchema = SongInputSchema.extend({
+  lyrics: z.string().trim().max(20000, 'The lyrics can have at most 20,000 characters.'),
+  cleared: z.boolean(),
+  email: z.union([z.literal(''), z.string().trim().max(200).email('Check the email address, or leave it empty.')]),
+}).superRefine((s, ctx) => {
+  if (s.cleared && !s.lyrics) ctx.addIssue({ code: 'custom', path: ['lyrics'], message: 'Add the lyrics.' });
+}).transform((s) => (s.cleared ? s : { ...s, lyrics: '', email: '' }));
+export type Suggestion = z.infer<typeof SuggestionSchema>;
+
+/** Same song, whatever the accents, capitals and punctuation. */
+export function matchKey(title: string, artist: string): string {
+  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  return `${plain(title)}|${plain(artist)}`;
+}
 
 /** Letters and digits in lowercase, joined by dashes. Empty for titles with no Latin letters. */
 export function slugify(title: string): string {

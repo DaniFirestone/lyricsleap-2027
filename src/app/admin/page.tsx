@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { MessageSquare, Music, ScrollText } from 'lucide-react';
-import { getAdmin } from '@/lib/admin-auth';
+import { adminFirestore, getAdmin } from '@/lib/admin-auth';
+import { countWaitingSongs } from '@/lib/library/library-store';
 import { AdminSignIn } from '@/components/admin/AdminSignIn';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { FeedbackCountBadge } from '@/components/admin/FeedbackCountBadge';
@@ -13,7 +14,7 @@ export default async function AdminPage() {
   const admin = await getAdmin();
   if (!admin) return <AdminSignIn />;
 
-  const newFeedback = await countNewFeedback(admin.uid);
+  const [newFeedback, waiting] = await Promise.all([countNewFeedback(admin.uid), countWaitingSongs(adminFirestore())]);
   return (
     <AdminShell admin={admin} newFeedback={newFeedback}>
       <main className="container mx-auto max-w-7xl flex-grow p-4 sm:p-8">
@@ -24,8 +25,13 @@ export default async function AdminPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Music className="h-5 w-5 text-primary" /> Songs
+                  <FeedbackCountBadge count={waiting} what="songs waiting" />
                 </CardTitle>
-                <CardDescription>Add songs to the start screen, edit them, or take them down.</CardDescription>
+                <CardDescription>
+                  {waiting > 0
+                    ? `${waiting} waiting for your decision.`
+                    : 'Add songs to the start screen, edit them, or take them down.'}
+                </CardDescription>
               </CardHeader>
             </Card>
           </Link>

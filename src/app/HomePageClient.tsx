@@ -977,6 +977,12 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
           {isClient && <span>LyricsLeap &copy; {year}</span>}
           <span>·</span>
           <a href="/about" className="text-primary hover:text-primary/80 transition-colors">About &amp; Feedback</a>
+          {librarySlug && (
+            <>
+              <span>·</span>
+              <a href={`/about?report=${librarySlug}#feedback`} className="text-primary hover:text-primary/80 transition-colors">Report this song</a>
+            </>
+          )}
         </div>
       </footer>
       </div>

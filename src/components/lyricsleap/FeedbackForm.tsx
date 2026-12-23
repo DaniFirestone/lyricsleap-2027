@@ -26,6 +26,12 @@ const formSchema = z.object({
 
 type FeedbackFormValues = z.infer<typeof formSchema>;
 
+/** A "Report this song" link (/about?report=<slug>) starts the message for the visitor. */
+function startingMessage(): string {
+    const slug = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('report');
+    return slug && /^[a-z0-9-]{1,80}$/.test(slug) ? `Report about the song /s/${slug}: ` : "";
+}
+
 export function FeedbackForm() {
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
@@ -34,7 +40,7 @@ export function FeedbackForm() {
     const form = useForm<FeedbackFormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            message: "",
+            message: startingMessage(),
             name: "",
             email: "",
         },

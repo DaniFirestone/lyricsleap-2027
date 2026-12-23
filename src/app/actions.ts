@@ -14,8 +14,9 @@ import { aiErrorMessage } from "@/ai/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { withCache, CACHE_TTL } from "@/lib/ai-cache";
-import { findReadableSong } from "@/lib/library/library-store";
-import type { OpenSong } from "@/lib/library/library-song";
+import { findReadableSong, saveSuggestion } from "@/lib/library/library-store";
+import { SuggestionSchema, type OpenSong } from "@/lib/library/library-song";
+import { adminFirestore } from "@/lib/admin-auth";
 
 // Cached flow wrappers
 const cachedTranslateText = withCache('translateText', CACHE_TTL.translation, translateTextFlowFn);
@@ -144,5 +145,24 @@ export async function openLibrarySong(slug: string): Promise<{ song: OpenSong } 
     } catch (error) {
         console.error("Error opening library song:", error);
         return { error: "Could not open this song. Please try again." };
+    }
+}
+
+/**
+ * A visitor's song suggestion, saved for the admin to decide on. `website` is
+ * a field people never see; only bots fill it in, and they are told it worked.
+ */
+export async function suggestSong(input: unknown, website: string): Promise<{ result: 'saved' | 'listed' } | { error: string }> {
+    if (website) return { result: 'saved' };
+    const parsed = SuggestionSchema.safeParse(input);
+    if (!parsed.success) return { error: parsed.error.issues[0].message };
+    try {
+        const result = await saveSuggestion(adminFirestore(), parsed.data);
+        return result === 'full'
+            ? { error: "We've had a lot of suggestions today. Please try again tomorrow." }
+            : { result };
+    } catch (error) {
+        console.error("Error saving song suggestion:", error);
+        return { error: "Could not send your suggestion. Please try again." };
     }
 }

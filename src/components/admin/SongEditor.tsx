@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { finishPreparing, prepareSongPart, publishSong, removeSong, saveSong } from '@/app/admin/songs/actions';
+import { declineSuggestion, finishPreparing, prepareSongPart, publishSong, removeSong, saveSong } from '@/app/admin/songs/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +15,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { TEXT_LANGUAGES } from '@/lib/languages';
-import type { LibrarySong } from '@/lib/library/library-song';
+import { STATUS_LABELS, type LibrarySong } from '@/lib/library/library-song';
 
 const PARALLEL_PARTS = 3;
 
@@ -26,7 +26,9 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
   const [artist, setArtist] = useState(song?.artist ?? '');
   const [language, setLanguage] = useState(song?.language ?? 'Spanish');
   const [lyrics, setLyrics] = useState(song?.lyrics ?? '');
-  const [published, setPublished] = useState(song?.status === 'published');
+  const [status, setStatus] = useState(song?.status ?? 'draft');
+  const published = status === 'published';
+  const waiting = status === 'waiting';
   const [version, setVersion] = useState(song?.version ?? 0);
   const [preparedVersion, setPreparedVersion] = useState(song?.preparedVersion ?? 0);
   const [saved, setSaved] = useState({ title, artist, language, lyrics });
@@ -101,7 +103,7 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
     if (!res) return;
     const live = await publishSong(song.slug, true);
     if ('error' in live) return setError(live.error);
-    setPublished(true);
+    setStatus('published');
     if (res.version !== res.preparedVersion) await prepare(res.slug, res.version);
     else setNotice('Published.');
   });
@@ -110,8 +112,15 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
     if (!song) return;
     const res = await publishSong(song.slug, false);
     if ('error' in res) return setError(res.error);
-    setPublished(false);
+    setStatus('draft');
     setNotice('Unpublished. Only you can open it now.');
+  });
+
+  const handleDecline = () => run('Declining…', async () => {
+    if (!song) return;
+    const res = await declineSuggestion(song.slug);
+    if ('error' in res) return setError(res.error);
+    router.replace('/admin/songs');
   });
 
   const handleDelete = () => run('Deleting…', async () => {
@@ -127,8 +136,22 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-bold font-headline">{song ? saved.title : 'Add a song'}</h1>
-        {song && <Badge variant={published ? 'default' : 'secondary'}>{published ? 'Published' : 'Draft'}</Badge>}
+        {song && <Badge variant={published ? 'default' : 'secondary'}>{STATUS_LABELS[status]}</Badge>}
       </div>
+
+      {song && song.requests > 0 && status !== 'declined' && (
+        <div className="space-y-1 rounded-lg border border-border/50 p-4 text-sm">
+          <p>
+            {song.cleared
+              ? 'The submitter says this song is cleared to publish. That is their word, so check when in doubt.'
+              : 'A request only: the submitter did not say it is cleared, so no lyrics came with it.'}
+          </p>
+          <p className="text-muted-foreground">
+            Suggested {song.requests === 1 ? 'once' : `${song.requests} times`}
+            {song.email && <> · <a href={`mailto:${song.email}`} className="text-primary hover:underline">{song.email}</a></>}
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -176,7 +199,7 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
         </Button>
         {song && (
           <>
-            {!dirty && (
+            {!dirty && saved.lyrics && (
               <Button asChild variant="outline">
                 <Link href={`/?song=${song.slug}`} target="_blank">{published ? 'Open' : 'Preview'}</Link>
               </Button>
@@ -188,7 +211,8 @@ export function SongEditor({ song }: { song?: LibrarySong }) {
             )}
             {published
               ? <Button type="button" variant="outline" onClick={handleUnpublish} disabled={!!busy}>Unpublish</Button>
-              : <Button type="button" onClick={handlePublish} disabled={!!busy}>Publish</Button>}
+              : <Button type="button" onClick={handlePublish} disabled={!!busy || !lyrics.trim()}>{waiting ? 'Approve and publish' : 'Publish'}</Button>}
+            {waiting && <Button type="button" variant="outline" onClick={handleDecline} disabled={!!busy}>Decline</Button>}
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button type="button" variant="ghost" className="text-destructive sm:ml-auto" disabled={!!busy}>Delete</Button>

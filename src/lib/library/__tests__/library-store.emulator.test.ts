@@ -13,7 +13,8 @@ vi.mock('@/lib/admin-auth', () => ({ getAdmin, adminFirestore: () => db() }));
 import { makeCacheKey } from '@/lib/ai-cache';
 import type { SongInput } from '@/lib/library/library-song';
 import {
-  createSong, deleteSong, findReadableSong, getSong, listPublishedSongs, markPrepared, setPublished, updateSong,
+  MAX_SUGGESTIONS_PER_DAY, countWaitingSongs, createSong, declineSong, deleteSong, findReadableSong, getSong, listPublishedSongs,
+  markPrepared, saveSuggestion, setPublished, updateSong,
 } from '@/lib/library/library-store';
 
 function db() {
@@ -26,7 +27,55 @@ const input = (title: string): SongInput => ({
 });
 
 describe.skipIf(!onEmulator)('song library store (Firestore emulator)', () => {
-  beforeEach(() => getAdmin.mockResolvedValue(null));
+  beforeEach(async () => {
+    getAdmin.mockResolvedValue(null);
+    await db().collection('counters').doc('song-suggestions').delete();
+  });
+
+  const request = (title: string) => ({ ...input(title), lyrics: '', cleared: false, email: '' });
+  const withLyrics = (title: string) => ({ ...input(title), cleared: true, email: 'a@example.com' });
+
+  it('keeps one waiting document per song and lets a repeat add missing lyrics, not replace them', async () => {
+    const title = `Cinco ${Date.now()}`;
+    const slug = title.toLowerCase().replace(' ', '-');
+    const before = await countWaitingSongs(db());
+    expect(await saveSuggestion(db(), request(title))).toBe('saved');
+    expect(await getSong(db(), slug)).toMatchObject({ status: 'waiting', requests: 1, lyrics: '' });
+    expect(await findReadableSong(slug)).toBeNull();
+
+    await saveSuggestion(db(), withLyrics(title.toUpperCase()));
+    await saveSuggestion(db(), { ...withLyrics(title), lyrics: 'Otra cosa' });
+    expect(await getSong(db(), slug)).toMatchObject({ title, requests: 3, cleared: true, lyrics: input('').lyrics });
+    expect(await countWaitingSongs(db())).toBe(before + 1);
+  });
+
+  it('declining wipes lyrics and email; a bare repeat stays declined, cleared lyrics bring it back', async () => {
+    const title = `Seis ${Date.now()}`;
+    const slug = title.toLowerCase().replace(' ', '-');
+    await saveSuggestion(db(), withLyrics(title));
+    await declineSong(db(), (await getSong(db(), slug))!);
+    expect(await getSong(db(), slug)).toMatchObject({ status: 'declined', lyrics: '', email: '' });
+    await saveSuggestion(db(), request(title));
+    expect((await getSong(db(), slug))?.status).toBe('declined');
+    await saveSuggestion(db(), withLyrics(title));
+    expect(await getSong(db(), slug)).toMatchObject({ status: 'waiting', cleared: true });
+  });
+
+  it('says when a song is already listed', async () => {
+    expect(await saveSuggestion(db(), { ...request('safaera'), artist: 'Bad Bunny, Jowell & Randy, and Ñengo Flow' })).toBe('listed');
+    const title = `Siete ${Date.now()}`;
+    await setPublished(db(), await createSong(db(), input(title)), true);
+    expect(await saveSuggestion(db(), request(title))).toBe('listed');
+  });
+
+  it('stops at the daily limit and starts again the next day', async () => {
+    const now = Date.now();
+    await db().collection('counters').doc('song-suggestions').set({
+      day: new Date(now).toISOString().slice(0, 10), count: MAX_SUGGESTIONS_PER_DAY,
+    });
+    expect(await saveSuggestion(db(), request(`Ocho ${now}`), now)).toBe('full');
+    expect(await saveSuggestion(db(), request(`Ocho ${now}`), now + 24 * 60 * 60 * 1000)).toBe('saved');
+  });
 
   it('gives every song its own slug, never a built-in one', async () => {
     const title = `Uno ${Date.now()}`;

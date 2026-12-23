@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SongInputSchema, changesTranslations, isSlug, mentionsAnyLine, slugify, tellingLines, toListing, type SongInput,
+  SongInputSchema, SuggestionSchema, changesTranslations, matchKey, toStatus, isSlug, mentionsAnyLine, slugify, tellingLines, toListing, type SongInput,
 } from '@/lib/library/library-song';
 
 const song: SongInput = { title: 'Cielito Lindo', artist: 'Quirino Mendoza', language: 'Spanish', lyrics: 'De la Sierra Morena' };
@@ -33,6 +33,30 @@ describe('SongInputSchema', () => {
     expect(SongInputSchema.safeParse({ ...song, language: 'Klingon' }).success).toBe(false);
     expect(SongInputSchema.safeParse({ ...song, lyrics: 'a'.repeat(20001) }).success).toBe(false);
   });
+});
+
+describe('SuggestionSchema', () => {
+  const s = { ...song, cleared: true, email: '' };
+  it('needs lyrics when the song is marked as cleared', () => {
+    expect(SuggestionSchema.safeParse({ ...s, lyrics: ' ' }).error?.issues[0].message).toBe('Add the lyrics.');
+    expect(SuggestionSchema.safeParse(s).success).toBe(true);
+  });
+  it('drops lyrics and email when it is not', () => {
+    expect(SuggestionSchema.parse({ ...s, cleared: false, email: 'a@example.com' })).toMatchObject({ lyrics: '', email: '' });
+  });
+  it('rejects a broken email', () => {
+    expect(SuggestionSchema.safeParse({ ...s, email: 'nope' }).success).toBe(false);
+  });
+});
+
+it('matches the same song however it is typed', () => {
+  expect(matchKey('Tití Me Preguntó', 'Bad Bunny')).toBe(matchKey(' titi me pregunto? ', 'BAD BUNNY'));
+  expect(matchKey('群青', 'YOASOBI')).not.toBe(matchKey('夜に駆ける', 'YOASOBI'));
+});
+
+it('reads an unknown status as a draft, never as public', () => {
+  expect(toStatus('waiting')).toBe('waiting');
+  expect(toStatus('???')).toBe('draft');
 });
 
 it('only a new title keeps the saved translations', () => {
