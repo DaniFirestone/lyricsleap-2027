@@ -40,11 +40,11 @@ const DeckRow = ({ card, onRemoveFlashcard }: { card: FlashcardType, onRemoveFla
   <li className="flex items-start justify-between gap-3 py-2.5">
     <div className="min-w-0">
       <p className="text-sm">
-        <span className="font-semibold text-primary">{card.term}</span>
-        {card.translation && <span className="text-foreground/80"> · {card.translation}</span>}
+        <span className="font-cita-serif text-lg italic leading-snug text-cita-ink">{card.term}</span>
+        {card.translation && <span className="text-cita-ink-2"> · {card.translation}</span>}
       </p>
       {card.usageExamples?.[0] && (
-        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={card.usageExamples[0]}>{card.usageExamples[0]}</p>
+        <p className="mt-0.5 truncate font-cita-serif text-sm text-cita-ink-2" title={card.usageExamples[0]}>{card.usageExamples[0]}</p>
       )}
     </div>
     <Button
@@ -108,12 +108,13 @@ export function FlashcardDeck({
 
   return (
     <>
-      <Card>
+      {/* Saved words sit on the same cream sheet as palabra cita. */}
+      <Card className="cita-theme">
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div>
                 <CardTitle className="font-headline text-lg flex items-center">
-                    <Layers className="h-6 w-6 mr-2 text-primary" />
+                    <Layers className="h-6 w-6 mr-2 text-cita-link" />
                     Citas from this song {!isCreating && `(${flashcards.length})`}
                 </CardTitle>
                 {flashcards.length > 0 && (

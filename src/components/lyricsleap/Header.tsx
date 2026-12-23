@@ -23,6 +23,7 @@ const navLinkClass = (active = false) =>
   );
 
 function HeaderNav({ pathname, hideHome, className }: { pathname: string | null; hideHome?: boolean; className?: string }) {
+  const onCitas = !!pathname?.startsWith('/cita');
   return (
     <nav aria-label="Main" className={cn('items-center', className)}>
       {!hideHome && (
@@ -30,7 +31,7 @@ function HeaderNav({ pathname, hideHome, className }: { pathname: string | null;
           Home
         </Link>
       )}
-      <CitaHeaderLink className={navLinkClass()} />
+      <CitaHeaderLink active={onCitas} className={navLinkClass(onCitas)} />
       <a href={VERBS_URL} target="_blank" rel="noopener" className={navLinkClass()}>
         Spanish verbs
         <ArrowUpRight className="ml-0.5 h-3.5 w-3.5" aria-hidden />

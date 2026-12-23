@@ -11,7 +11,7 @@ export function CitaAccountStatus() {
   return (
     <Link
       href="/cita/settings#account"
-      className="flex items-center gap-1.5 text-[12px] tracking-[0.04em] text-cita-ink-2 hover:text-cita-ink"
+      className="flex items-center gap-1.5 text-[13px] tracking-[0.04em] text-cita-ink-2 hover:text-cita-ink"
       title={account ? `Signed in as ${account.email}. Your citas sync to your account.` : 'Not signed in. Your citas are saved on this device only.'}
     >
       <span

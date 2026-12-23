@@ -5,13 +5,14 @@ import { useMemo } from 'react';
 import { useCitas } from '@/hooks/use-citas';
 import { hasStarted, todayBonus } from '@/lib/cita/collection';
 import { buildQueue } from '@/lib/cita/queue';
+import { cn } from '@/lib/utils';
 
 /**
  * The header's way into palabra cita, under the plain name visitors know:
  * Flashcards. The count waits until the learner has saved or reviewed
  * something, since a number means nothing before that.
  */
-export function CitaHeaderLink({ className }: { className?: string }) {
+export function CitaHeaderLink({ active, className }: { active?: boolean; className?: string }) {
   const { data, sentences, isReady } = useCitas();
   const due = useMemo(
     () =>
@@ -21,8 +22,8 @@ export function CitaHeaderLink({ className }: { className?: string }) {
     [isReady, data, sentences],
   );
   return (
-    <Link href="/cita" className={className}>
-      Flashcards
+    <Link href="/cita" className={cn(className, 'no-underline')}>
+      <span className={cn(active && 'underline decoration-2')}>Flashcards</span>
       {due > 0 && (
         <span className="ml-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-xs tabular-nums text-primary">{due} due</span>
       )}

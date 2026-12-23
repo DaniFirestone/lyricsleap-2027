@@ -1,8 +1,6 @@
 'use client';
 
-import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { PageMark } from '@/components/cita/PageMark';
 import { usePreferences, type ViewMode } from '@/contexts/PreferencesContext';
 import { clearCitas, useCitas } from '@/hooks/use-citas';
 import { useCitaSync } from '@/hooks/use-cita-sync';
@@ -55,17 +53,7 @@ export default function CitaSettingsPage() {
   };
 
   return (
-    <main className="flex min-h-[80vh] flex-col">
-      <header className="flex items-center justify-between border-b border-cita-rule pb-3.5 text-[12px] tracking-[0.06em] text-cita-ink-3">
-        <Link href="/cita" aria-label="palabra cita home">
-          <PageMark size="sm" />
-        </Link>
-        <span>settings</span>
-        <Link href="/cita" className="text-[18px] leading-none opacity-50 hover:opacity-100" aria-label="Close">
-          ×
-        </Link>
-      </header>
-
+    <main className="flex flex-1 flex-col">
       <div className="mx-auto w-full max-w-[460px] space-y-9 pt-10">
         <div id="account" className="border-b border-cita-rule pb-8">
           <CitaAccountPanel />
@@ -116,8 +104,8 @@ export default function CitaSettingsPage() {
           />
         )}
 
-        <div className="space-y-2 border-t border-cita-rule pt-8 text-[13px] tracking-[0.02em] text-cita-ink-2">
-          <p className="text-[11px] tracking-[0.06em] text-cita-ink-3">
+        <div className="space-y-2 border-t border-cita-rule pt-8 text-[14px] tracking-[0.02em] text-cita-ink-2">
+          <p className="text-[13px] tracking-[0.06em] text-cita-ink-3">
             {account
               ? `Saved on this device and to your account`
               : 'Your citas are saved on this device'}
@@ -141,7 +129,7 @@ export default function CitaSettingsPage() {
             }}
           />
           {importNote && (
-            <p className="text-[12px] text-cita-ink" aria-live="polite">
+            <p className="text-[13px] text-cita-ink" aria-live="polite">
               {importNote}
             </p>
           )}
@@ -151,12 +139,12 @@ export default function CitaSettingsPage() {
             </button>
           ) : (
             <div className="rounded-md border border-cita-error-border p-3">
-              <p className="text-[12px] text-cita-ink">
+              <p className="text-[13px] text-cita-ink">
                 {account
                   ? 'This removes every saved cita and all review history from this device and from your account. It can\u2019t be undone.'
                   : 'This removes every saved cita and all review history from this device. It can\u2019t be undone.'}
               </p>
-              <div className="mt-3 flex gap-4 text-[12px]">
+              <div className="mt-3 flex gap-4 text-[13px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -194,7 +182,7 @@ function Setting<T extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="text-[11px] tracking-[0.06em] text-cita-ink-3">{label}</legend>
+      <legend className="text-[13px] tracking-[0.06em] text-cita-ink-3">{label}</legend>
       <div className="mt-2 flex gap-5">
         {options.map(([v, text]) => (
           <button
@@ -212,7 +200,7 @@ function Setting<T extends string>({
           </button>
         ))}
       </div>
-      {help && <p className="mt-1.5 text-[11px] leading-snug text-cita-ink-3">{help}</p>}
+      {help && <p className="mt-1.5 text-[13px] leading-snug text-cita-ink-3">{help}</p>}
     </fieldset>
   );
 }

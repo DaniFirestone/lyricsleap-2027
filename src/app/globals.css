@@ -334,54 +334,78 @@
 }
 
 /*
- * palabra cita (/cita) keeps its own look: cream paper, ink, serif sentences.
- * Everything is scoped to .cita-theme so LyricsLeap's navy theme is untouched.
- * It follows the system light/dark setting, as the standalone app did.
+ * palabra cita's sheet: cream paper and serif Spanish, with LyricsLeap's navy
+ * ink, teal and Inter. Used by the /cita pages and the song's deck panel. By
+ * day it also remaps LyricsLeap's own tokens, so shared buttons and cards fit
+ * on cream; at night the sheet is LyricsLeap's card navy and needs no remap.
  */
 .cita-theme {
-  --cita-paper: #FFFEFB;
-  --cita-paper-2: #F5F1EA;
-  --cita-ink: #1F1B16;
-  --cita-ink-2: #6B6660;
-  --cita-ink-3: #9A938A;
-  --cita-rule: rgba(31, 27, 22, 0.12);
-  --cita-rule-2: rgba(31, 27, 22, 0.22);
-  --cita-success: #3F7A4E;
-  --cita-success-bg: rgba(63, 122, 78, 0.07);
-  --cita-success-border: rgba(63, 122, 78, 0.28);
-  --cita-error: #B5483A;
+  --cita-paper: #FCF8EF;
+  --cita-paper-2: #F5EFE1;
+  --cita-ink: #13233D;
+  --cita-ink-2: #47546A;
+  --cita-ink-3: #636D80;
+  --cita-link: #0B6B6B;
+  --cita-accent: hsl(var(--primary));
+  --cita-on-accent: #0D1526;
+  --cita-rule: rgba(19, 35, 61, 0.13);
+  --cita-rule-2: rgba(19, 35, 61, 0.28);
+  --cita-success: #2F6B40;
+  --cita-success-bg: rgba(63, 122, 78, 0.09);
+  --cita-success-border: rgba(63, 122, 78, 0.32);
+  --cita-error: #A93F32;
   --cita-error-bg: rgba(181, 72, 58, 0.07);
   --cita-error-border: rgba(181, 72, 58, 0.7);
   --cita-info: #185FA5;
   --cita-info-bg: rgba(24, 95, 165, 0.06);
   --cita-info-border: rgba(24, 95, 165, 0.24);
   --cita-font-serif: 'Iowan Old Style', 'Charter', Georgia, serif;
-  --cita-font-sans: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --cita-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   background: var(--cita-paper);
   color: var(--cita-ink);
   font-family: var(--cita-font-sans);
   line-height: 1.6;
 }
 
+@media not all and (prefers-color-scheme: dark) {
+  .cita-theme {
+    --background: 42 68% 96%;
+    --foreground: 217 53% 16%;
+    --card: 42 68% 96%;
+    --card-foreground: 217 53% 16%;
+    --muted: 42 50% 92%;
+    --muted-foreground: 218 20% 35%;
+    --border: 217 20% 80%;
+    --input: 217 20% 80%;
+    --destructive: 7 54% 43%;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .cita-theme {
-    --cita-paper: #1A1714;
-    --cita-paper-2: #221E1A;
-    --cita-ink: #ECE7DD;
-    --cita-ink-2: #A8A19A;
-    --cita-ink-3: #6F6962;
-    --cita-rule: rgba(236, 231, 221, 0.12);
-    --cita-rule-2: rgba(236, 231, 221, 0.22);
-    --cita-success: #8FBF9A;
-    --cita-success-bg: rgba(143, 191, 154, 0.1);
-    --cita-success-border: rgba(143, 191, 154, 0.3);
-    --cita-error: #E8927F;
-    --cita-error-bg: rgba(232, 146, 127, 0.1);
-    --cita-error-border: rgba(232, 146, 127, 0.55);
+    --cita-paper: hsl(var(--card));
+    --cita-paper-2: hsl(var(--muted));
+    --cita-ink: #F2EFE8;
+    --cita-ink-2: #C3C9D4;
+    --cita-ink-3: #9AA5B8;
+    --cita-link: hsl(var(--primary));
+    --cita-rule: rgba(160, 180, 215, 0.18);
+    --cita-rule-2: rgba(160, 180, 215, 0.34);
+    --cita-success: #8FD0A0;
+    --cita-success-bg: rgba(143, 208, 160, 0.12);
+    --cita-success-border: rgba(143, 208, 160, 0.35);
+    --cita-error: #F09A88;
+    --cita-error-bg: rgba(240, 154, 136, 0.12);
+    --cita-error-border: rgba(240, 154, 136, 0.55);
     --cita-info: #85B7EB;
     --cita-info-bg: rgba(133, 183, 235, 0.1);
     --cita-info-border: rgba(133, 183, 235, 0.3);
   }
+}
+
+/* LyricsLeap's teal focus ring is too faint on cream. */
+.cita-theme :focus-visible {
+  outline-color: var(--cita-link);
 }
 
 .cita-mark {
