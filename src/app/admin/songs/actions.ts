@@ -6,7 +6,7 @@ import { keepCached } from '@/lib/ai-cache';
 import { cachedAnalyzeSongChunk, SONG_ANALYSIS_CACHE_NAME } from '@/ai/cached-song-analysis';
 import { buildLineAnalysis, chunkRequest, planSong, type PlannedChunk } from '@/lib/song-analysis';
 import { SongInputSchema } from '@/lib/library/library-song';
-import { createSong, deleteSong, getSong, markPrepared, setPublished, updateSong } from '@/lib/library/library-store';
+import { createSong, declineSong, deleteSong, getSong, markPrepared, setPublished, updateSong } from '@/lib/library/library-store';
 
 /** Song library actions. Every one checks the admin on the server. */
 
@@ -44,8 +44,22 @@ export async function saveSong(slug: string | null, input: unknown): Promise<{ s
 export async function publishSong(slug: string, published: boolean): Promise<{ ok: true } | Failed> {
   return attempt(published ? 'publish the song' : 'unpublish the song', async () => {
     const db = adminFirestore();
-    if (!(await getSong(db, slug))) return { error: 'This song no longer exists.' };
+    const song = await getSong(db, slug);
+    if (!song) return { error: 'This song no longer exists.' };
+    if (published && !song.lyrics) return { error: 'Add the lyrics first.' };
     await setPublished(db, slug, published);
+    revalidatePath('/admin/songs');
+    return { ok: true as const };
+  });
+}
+
+export async function declineSuggestion(slug: string): Promise<{ ok: true } | Failed> {
+  return attempt('decline the song', async () => {
+    const db = adminFirestore();
+    const song = await getSong(db, slug);
+    if (!song) return { error: 'This song no longer exists.' };
+    if (song.status !== 'waiting') return { error: 'This song was already decided.' };
+    await declineSong(db, song);
     revalidatePath('/admin/songs');
     return { ok: true as const };
   });

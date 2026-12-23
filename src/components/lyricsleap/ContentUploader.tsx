@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -227,6 +228,9 @@ export function ContentUploader({
               Show {librarySongsHere.length - visibleLibrarySongs.length} more
             </Button>
           )}
+          <Link href="/suggest" className="inline-flex min-h-10 items-center text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+            Suggest a song
+          </Link>
         </section>
 
         <form onSubmit={handleTextSubmit} className="space-y-3 border-t border-border/50 pt-6" aria-labelledby="paste-heading">
