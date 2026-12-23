@@ -33,18 +33,18 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
   };
 
   return (
-    <header className="py-5 px-4 sm:px-6 bg-card/80 backdrop-blur-md border-b border-border/30">
+    <header className="py-5 px-6 bg-card/80 backdrop-blur-md border-b border-border/30">
       <div className="container mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 sm:gap-3 hover:opacity-90 transition-all duration-200 group">
+        <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-all duration-200 group">
           <div>
-            <Zap className="h-7 w-7 sm:h-9 sm:w-9 text-primary transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12" />
+            <Zap className="h-9 w-9 text-primary transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12" />
           </div>
-          <h1 className="text-xl sm:text-3xl font-bold text-foreground">
+          <h1 className="text-3xl font-bold text-foreground">
             <span className="text-primary">Lyrics</span><span className="text-foreground/70">Leap</span>
           </h1>
         </Link>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-3">
             <nav className="hidden sm:flex items-center gap-6 md:gap-8 mr-2">
               <Link
                 href="/"
@@ -69,13 +69,6 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                 )}
               </Link>
             </nav>
-
-            {/* Phones: the full menu doesn't fit. While a song is open, About is in the page footer. */}
-            {!showRestartButton && pathname !== '/about' && (
-              <Link href="/about" className="flex h-10 items-center px-1 text-sm font-semibold text-muted-foreground hover:text-primary sm:hidden">
-                About
-              </Link>
-            )}
 
             <CitaHeaderLink />
 
@@ -106,7 +99,7 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                         {rememberSession 
                           ? 'Your song is saved on this device for your next visit.'
                           : 'Your song is cleared from this browser when you close the tab.'}{' '}
-                        Words you save to palabra cita stay on this device.
+                        Flashcards you save (palabra cita) stay on this device.
                       </p>
                       <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                         Songs and text you open are sent to an AI (Claude, by Anthropic) to explain them, and a copy

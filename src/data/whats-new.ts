@@ -6,7 +6,7 @@ export const WHATS_NEW = {
   date: 'December 2026',
   items: [
     'Suggest a song you’d like to see here.',
-    'Save words from a song and practice them later in palabra cita (the p·c at the top).',
+    'Save words from a song as flashcards and practice them later (palabra cita).',
     'Choose a Simple or Detailed view while you read.',
     'The whole song is explained in the background, so most lines open right away.',
   ],
