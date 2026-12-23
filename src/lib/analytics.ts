@@ -78,11 +78,11 @@ export const analytics = {
 
   /**
    * Tracks when a user initiates a print action.
-   * @param printType - What is being printed ('lyrics', 'flashcards').
+   * @param printType - What is being printed ('lyrics').
    * @param songTitle - The title of the associated content.
-   * @param extraData - Any additional relevant data, like flashcard count.
+   * @param extraData - Any additional relevant data.
    */
-  printAction: (printType: 'lyrics' | 'flashcards', songTitle: string, extraData: Record<string, unknown> = {}) => {
+  printAction: (printType: 'lyrics', songTitle: string, extraData: Record<string, unknown> = {}) => {
     trackEvent('print_action', {
       print_type: printType,
       song_title: songTitle,

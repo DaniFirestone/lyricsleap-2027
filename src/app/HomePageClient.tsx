@@ -115,7 +115,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
   const {
     flashcards, setFlashcards, sessionCardCount, songKey, deckTerms, isCreatingFlashcards,
     handleAddToFlashcards, handleQuickAddToFlashcards, handleRemoveFlashcard, handleRemoveFlashcardByTerm,
-    handlePrintFlashcards, handleBuildDeck, handleCreateFlashcardsFromTriage, triage,
+    handleBuildDeck, handleCreateFlashcardsFromTriage, triage,
   } = useFlashcardDeck({
     lines, originalText, currentLanguage, contentTitle, contentArtist, songSlug,
     selectedLineIndex, selectedLineTranslation, lineWordDetails,
@@ -778,7 +778,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
     });
     await copyShareLink(`${window.location.origin}/${hash}`, {
       tooLongTitle: 'Deck too large to share as a link',
-      tooLongDescription: 'Your deck has more cards than will fit in a URL. Try Print Deck instead.',
+      tooLongDescription: 'Your deck has more cards than will fit in a link. Remove some cards and try again.',
       successTitle: 'Deck link copied',
       successDescription: `Paste it anywhere to share ${flashcards.length} flashcards.`,
       analyticsEvent: 'share_deck_link',
@@ -919,7 +919,6 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
                     flashcards={flashcards}
                     onRemoveFlashcard={handleRemoveFlashcard}
                     isCreating={isCreatingFlashcards}
-                    onPrint={handlePrintFlashcards}
                     onShareDeck={handleShareDeck}
                     onBuildDeck={handleBuildDeck}
                     reviewHref={songKey ? `/cita/review?song=${encodeURIComponent(songKey)}` : undefined}
