@@ -10,6 +10,8 @@ export interface Flashcard {
   translation?: string;
   explanation: string;
   usageExamples?: string[];
+  /** The lyric line the card came from, with its translation kept apart. */
+  example?: { line: string; translation?: string };
   isFlipped?: boolean;
   isEnriched: boolean;
 }

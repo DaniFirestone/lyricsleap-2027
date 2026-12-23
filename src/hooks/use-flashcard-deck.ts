@@ -6,6 +6,7 @@ import type { ExplanationItem, Flashcard, WordDetails } from '@/types/lyricsleap
 import { useToast } from '@/hooks/use-toast';
 import { getCachedAnalysis } from '@/lib/line-analysis-cache';
 import { buildPrintHash } from '@/lib/url-state';
+import { toPrintCard, type DeckPrintData } from '@/lib/print-deck';
 import { collectNotes } from '@/lib/print-song';
 import { analytics } from '@/lib/analytics';
 import { makeFlashcard, findLineIndexForTerm } from '@/lib/flashcards';
@@ -32,13 +33,15 @@ interface DeckContext {
 
 /** A song cita as a card for the deck panel, print and share links. */
 function citaToFlashcard(cita: Sentence): Flashcard {
-  const example = cita.translation ? `${filledSentence(cita)} (${cita.translation})` : filledSentence(cita);
+  const line = filledSentence(cita);
+  const translation = cita.translation || undefined;
   return {
     id: cita.id,
     term: answerInSentence(cita),
     translation: cita.gloss || undefined,
     explanation: !eqIgnoreCase(cita.lemma, cita.answer) ? `From ${cita.lemma}` : '',
-    usageExamples: [example],
+    usageExamples: [translation ? `${line} (${translation})` : line],
+    example: { line, translation },
     isEnriched: true,
   };
 }
@@ -208,12 +211,12 @@ export function useFlashcardDeck({
       card_count: deckCards.length
     });
 
-    const flashcardsToPrintData = {
-      flashcards: deckCards,
+    const deckToPrint: DeckPrintData = {
+      cards: deckCards.map(toPrintCard),
       title: contentTitle,
       artist: contentArtist,
     };
-    const printWindow = window.open(`/print-flashcards${buildPrintHash(flashcardsToPrintData)}`, '_blank');
+    const printWindow = window.open(`/print-flashcards${buildPrintHash(deckToPrint)}`, '_blank');
     if (printWindow) {
       printWindow.focus();
     } else {

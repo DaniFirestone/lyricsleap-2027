@@ -1,0 +1,110 @@
+/*
+ * Printed flashcards: each row is one card, word on the left and meaning on
+ * the right. Cut the row out and fold it, and it has two sides without
+ * double-sided printing. Six fit on a Letter or A4 page.
+ */
+
+.cut-cards {
+  max-width: 7.1in;
+  margin: 1.5rem auto;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  font-size: 10pt;
+  line-height: 1.3;
+}
+
+.cut-card {
+  display: grid;
+  /* Equal halves, so the fold falls exactly between word and meaning. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 1.65in;
+  /* Neighbors share one cutting line. */
+  margin-bottom: -1px;
+  border: 1px dashed #666;
+  background: #fff;
+  break-inside: avoid;
+}
+
+.cut-card-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.2in 0.22in;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.cut-card-back {
+  border-left: 1px dotted #bbb;
+}
+
+.cut-card h2 {
+  font-family: inherit;
+  font-size: 1.8em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cut-card-side > p {
+  color: #333;
+}
+
+.cut-card-side > .cut-card-meaning {
+  font-size: 1.4em;
+  line-height: 1.2;
+  color: #000;
+}
+
+.cut-card-side > .cut-card-line {
+  color: #555;
+}
+
+.cut-card-side > small {
+  position: absolute;
+  inset: auto 0.15in 0.06in;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 7pt;
+  color: #666;
+}
+
+@media screen and (max-width: 640px) {
+  .cut-cards {
+    margin: 1rem 0.5rem;
+  }
+
+  .cut-card-side {
+    padding: 1.1rem 0.6rem 1.4rem;
+  }
+
+  .cut-card h2 {
+    font-size: 1.4em;
+  }
+
+  .cut-card-side > .cut-card-meaning {
+    font-size: 1.15em;
+  }
+}
+
+@page cut-cards {
+  margin: 10mm;
+}
+
+@media print {
+  .cut-cards-page {
+    background: #fff;
+  }
+
+  /* The app's body is a flex column, which some browsers split badly across pages. */
+  body:has(.cut-cards) {
+    page: cut-cards;
+    display: block !important;
+  }
+
+  .cut-cards {
+    margin: 0 auto;
+  }
+}

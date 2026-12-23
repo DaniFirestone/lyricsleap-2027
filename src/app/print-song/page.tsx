@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import './print-song.css';
 import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { readPrintHash } from '@/lib/url-state';
-import { PRINT_PREPARING_HASH, printDocumentTitle, toPractice, toVerses, type SongPrintData } from '@/lib/print-song';
-
-/** Keeps the sheet across a reload once the data is out of the address. */
-const STORAGE_KEY = 'lyricsleap:print-song';
+import { NothingToPrint, PrintMessage } from '@/components/lyricsleap/PrintMessage';
+import { usePrintData } from '@/hooks/use-print-data';
+import { printDocumentTitle, toPractice, toVerses, type SongPrintData } from '@/lib/print-song';
 
 /** Longer verses may split across pages, so they don't leave half a page empty. */
 const KEEP_TOGETHER_LINES = 10;
@@ -17,81 +15,28 @@ const KEEP_TOGETHER_LINES = 10;
 const TEXT_SIZES = { small: '9.5pt', medium: '11pt', large: '14pt' } as const;
 type TextSize = keyof typeof TEXT_SIZES;
 
-type SheetState = SongPrintData | 'loading' | 'preparing' | 'missing';
-
-/**
- * The song arrives in the URL hash. Move it to session storage and clean the
- * address, because browsers print the address at the foot of the page.
- */
-function readSheet(): SheetState {
-  const { hash, pathname } = window.location;
-  if (hash === PRINT_PREPARING_HASH) return 'preparing';
-  const fromHash = readPrintHash<SongPrintData>(hash);
-  if (fromHash) {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(fromHash));
-      window.history.replaceState(null, '', pathname);
-    } catch {
-      // No storage: keep the data in the address so a reload still works.
-    }
-    return fromHash;
-  }
-  if (hash) return 'missing';
-  try {
-    const saved = sessionStorage.getItem(STORAGE_KEY);
-    return saved ? (JSON.parse(saved) as SongPrintData) : 'missing';
-  } catch {
-    return 'missing';
-  }
-}
-
 export default function PrintSongPage() {
-  const [sheet, setSheet] = useState<SheetState>('loading');
+  const sheet = usePrintData<SongPrintData>('lyricsleap:print-song', printDocumentTitle);
   const [textSize, setTextSize] = useState<TextSize>('medium');
   const [showExtras, setShowExtras] = useState(true);
   const [showPractice, setShowPractice] = useState(false);
 
-  useEffect(() => {
-    const load = () => setSheet(readSheet());
-    load();
-    // The app opens this tab right away and fills in the hash once the translation is ready.
-    window.addEventListener('hashchange', load);
-    return () => window.removeEventListener('hashchange', load);
-  }, []);
-
-  useEffect(() => {
-    if (typeof sheet !== 'object') return;
-    const title = printDocumentTitle(sheet);
-    const apply = () => {
-      if (document.title !== title) document.title = title;
-    };
-    apply();
-    // Next.js puts the site's own title back once the page has loaded.
-    const observer = new MutationObserver(apply);
-    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
-  }, [sheet]);
-
   if (sheet === 'loading' || sheet === 'preparing') {
     return (
-      <Message>
+      <PrintMessage>
         <p role="status" className="text-base">
           {sheet === 'preparing' ? 'Getting your translation ready to print…' : 'Loading…'}
         </p>
-      </Message>
+      </PrintMessage>
     );
   }
 
   const verses = sheet === 'missing' ? [] : toVerses(sheet.originalLines, sheet.translatedLines);
   if (sheet === 'missing' || verses.length === 0) {
     return (
-      <Message>
-        <h1 className="mb-2 text-xl font-semibold">There&apos;s no song here to print</h1>
-        <p className="mb-6 text-base text-slate-700">Open a song in LyricsLeap, then press Print above the lyrics.</p>
-        <Button asChild className="shadow-none hover:shadow-none">
-          <a href="/">Go to LyricsLeap</a>
-        </Button>
-      </Message>
+      <NothingToPrint title="There's no song here to print">
+        Open a song in LyricsLeap, then press Print above the lyrics.
+      </NothingToPrint>
     );
   }
 
@@ -255,13 +200,5 @@ function Option({ checked, onChange, children }: {
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4" />
       <span>{children}</span>
     </label>
-  );
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center text-black">
-      {children}
-    </div>
   );
 }
