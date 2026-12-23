@@ -31,7 +31,8 @@ export function AboutPageContent() {
               The slang notes and the words you saved from it come along too.
             </p>
             <p className="leading-relaxed text-foreground/90">
-              Want to test yourself? Fold the page down the middle to hide the English.
+              Want to test yourself? Fold the page down the middle to hide the English, or add a practice sheet with
+              your saved words left blank and the answers at the end.
             </p>
             <p className="text-sm text-muted-foreground">Open a song and choose Print.</p>
           </div>
