@@ -35,7 +35,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - Route segments:
   - `about/` — about/marketing page
   - `api/` — Next.js route handlers (`api/admin/session` signs the admin in/out)
-  - `admin/` — admin-only area (Google sign-in, allowlist in `ADMIN_EMAILS`); `admin/audit` is the AI call log; `admin/feedback` lists visitor feedback (`src/lib/admin-feedback.ts`), and the admin nav shows a badge for feedback newer than `admin_state/{uid}.feedbackSeenAt`. `audit/` redirects there. Every admin page/route checks `getAdmin()` from `src/lib/admin-auth.ts` on the server; visitors never sign in.
+  - `admin/` — admin-only area (Google sign-in, allowlist in `ADMIN_EMAILS`); `admin/audit` is the AI call log; `admin/feedback` lists visitor feedback (`src/lib/admin-feedback.ts`), and the admin nav shows a badge for feedback newer than `admin_state/{uid}.feedbackSeenAt`. `audit/` redirects there. Every admin page/route checks `getAdmin()` from `src/lib/admin-auth.ts` on the server; visitors never sign in. The one exception is `api/admin/widget`, which feeds Dani's iPhone widget: a widget can't sign in, so it is public and returns counts and dates only (`src/lib/admin-widget-summary.ts`). Never add message text, names or error details to it.
   - `print-song/`, `print-flashcards/` — print-optimized routes
   - `s/[slug]` — share links for sample songs
   - `cita/` — **palabra cita**: home (citas due, Begin), `review`, `library`, `library/[lemma]` (word page), `settings`. Its own paper theme, scoped under `.cita-theme` (vars in `globals.css`, `cita-*` Tailwind colors, `font-cita-serif`); components in `src/components/cita/`, state in `src/hooks/use-citas.ts`. The header's `CitaHeaderLink` shows the p·c mark and the count due.
