@@ -21,16 +21,20 @@
 ### Flat, Dark Navy Aesthetic
 **Rule**: No gradients, no glows, no box shadows (except for logo).
 
-**Color Palette**:
-```css
---background-primary:   #0b1628   /* Main background */
---background-secondary: #0d1b30   /* Card surfaces */
---background-tertiary:  #162040   /* Button fills */
---accent-cyan:          #06b6d4   /* Primary accent */
---accent-purple:        #c084fc   /* Secondary accent (cultural context) */
---border-primary:       rgba(51,65,85,0.6)   /* Standard borders */
---border-secondary:     rgba(100,116,139,1)  /* Slate-700 */
-```
+**Color Palette**: the CSS variables in `src/app/globals.css`, used through Tailwind classes. Don't write hex values or Tailwind's own cyan/slate/purple in components.
+
+| Class | Color | Use |
+|-------|-------|-----|
+| `background` | navy, `215 65% 10%` | Page |
+| `card` | `215 55% 14%` | Panels |
+| `popover` | `215 60% 12%` | Popovers, menus |
+| `muted` | `215 45% 18%` | Quiet fills |
+| `primary` | teal, `180 65% 55%` | Main buttons, active states, focus |
+| `accent` | yellow, `45 100% 60%` | Cultural notes, highlights |
+| `destructive` | red, `0 70% 60%` | Errors, removing things |
+| `border` | `215 40% 25%` | Borders |
+
+The LUX theme and palabra cita's cream sheet (`.cita-theme`) redefine the same variables, which is why hard-coded colors break them.
 
 **Why Flat?**
 - Reduces cognitive load during learning
@@ -110,24 +114,21 @@ Every feature should support **focused, single-song exploration** leading to **p
 
 ### Current Implementation (Approved Design)
 
-**Component**: `LineInsights.tsx` - Word-by-word section
+**Component**: `ExplanationPanel.tsx`, Word-by-Word section
 
 **Interaction Pattern**:
 1. User clicks word chip
-2. Word chip highlights with cyan accent
+2. Word chip highlights in teal (`primary`)
 3. Tooltip appears ABOVE chip (if note exists)
 4. Click again to dismiss
 
 **Visual States**:
 ```tsx
-// Default state
-border: 'border-slate-700/60'
-background: '#0b1628'
-hover: 'border-slate-600'
+// Default
+'border-border/50 bg-background hover:border-primary/40'
 
-// Active state (clicked)
-border: 'border-cyan-500/40'
-background: 'rgba(6,182,212,0.08)'
+// Active (clicked)
+'border-primary/40 bg-primary/10'
 ```
 
 ### ✅ What We Kept (and Why)
@@ -156,41 +157,7 @@ The production version shown in screenshots included:
 3. **Premature complexity**: Grammar labels before learner discovers patterns
 4. **Visual clutter**: Detracts from the learning content itself
 
-### Implementation Code Example
-
-```tsx
-// ✅ APPROVED: Simple, progressive disclosure
-<motion.button
-  onClick={() => setActiveWord(activeWord === item.word ? null : item.word)}
-  className={`relative rounded-xl px-3 py-2 text-left border transition-all ${
-    activeWord === item.word
-      ? 'border-cyan-500/40'
-      : 'border-slate-700/60 hover:border-slate-600'
-  }`}
-  style={{
-    backgroundColor:
-      activeWord === item.word ? 'rgba(6,182,212,0.08)' : '#0b1628',
-  }}
->
-  <div className="text-sm text-white">{item.word}</div>
-  <div className="text-xs text-gray-500">{item.translation}</div>
-  
-  {/* Tooltip - only shows if word is active AND note exists */}
-  <AnimatePresence>
-    {activeWord === item.word && item.note && (
-      <motion.div
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 4 }}
-        className="absolute bottom-full left-0 mb-2 px-3 py-1.5 rounded-lg text-xs text-gray-300 whitespace-nowrap border border-slate-700 z-10"
-        style={{ backgroundColor: '#0b1628' }}
-      >
-        {item.note}
-      </motion.div>
-    )}
-  </AnimatePresence>
-</motion.button>
-```
+The code is in `ExplanationPanel.tsx`.
 
 ### Future Enhancements (If Needed)
 
@@ -287,51 +254,17 @@ If additional word metadata is needed (grammar, root, etc.), implement using:
 
 ## Component Standards
 
-### Color Application in Motion Components
-
-**Rule**: Never use Tailwind color classes directly in Motion components when animating.
-
-**Why?**: Motion's animation engine can't interpolate Tailwind classes, causing animation errors.
-
-```tsx
-// ❌ WRONG: Tailwind classes in animated components
-<motion.div className="bg-cyan-400/10 border-cyan-500">
-
-// ✅ CORRECT: Explicit rgba/hex values in style prop
-<motion.div 
-  style={{ 
-    backgroundColor: 'rgba(6,182,212,0.08)',
-    border: '1px solid rgba(6,182,212,0.3)'
-  }}
->
-```
-
-**Components to watch**:
-- Header navigation pill (`layoutId="header-pill"`)
-- Song card hover states
-- Word chip active states
-- Any component using `motion.div` with color transitions
-
 ### Border & Background Patterns
 
 ```tsx
 // Standard card
-<div 
-  className="rounded-2xl border border-slate-800"
-  style={{ backgroundColor: '#0d1b30' }}
->
+<div className="rounded-2xl border border-border/50 bg-card">
 
 // Interactive element (default)
-<button 
-  className="rounded-xl border border-slate-700/60 hover:border-slate-600"
-  style={{ backgroundColor: '#0b1628' }}
->
+<button className="rounded-xl border border-border/50 bg-background hover:border-primary/40">
 
 // Interactive element (active)
-<button 
-  className="border-cyan-500/40"
-  style={{ backgroundColor: 'rgba(6,182,212,0.08)' }}
->
+<button className="rounded-xl border border-primary/40 bg-primary/10">
 ```
 
 ### Icon Sizing Standards
@@ -344,10 +277,10 @@ If additional word metadata is needed (grammar, root, etc.), implement using:
 
 ```tsx
 // ✅ Section header
-<Sparkles className="w-4 h-4 text-cyan-400" />
+<Sparkles className="w-4 h-4 text-primary" />
 
 // ✅ Empty state
-<MousePointerClick className="w-6 h-6 text-cyan-400/50" />
+<MousePointerClick className="w-6 h-6 text-primary/50" />
 
 // ✅ Inline hint
 <MousePointerClick className="w-3.5 h-3.5" />
@@ -357,68 +290,10 @@ If additional word metadata is needed (grammar, root, etc.), implement using:
 
 ## Animation Guidelines
 
-### Motion Library Usage
-
-**Import**: Always use `motion/react` (not `framer-motion`)
-
-```tsx
-import { motion, AnimatePresence } from 'motion/react';
-```
-
-### Standard Animation Patterns
-
-**Page entrance**:
-```tsx
-<motion.div
-  initial={{ opacity: 0, y: 12 }}
-  animate={{ opacity: 1, y: 0 }}
-  transition={{ delay: 0.08 }}
->
-```
-
-**Staggered list items**:
-```tsx
-{items.map((item, index) => (
-  <motion.div
-    key={item.id}
-    initial={{ opacity: 0, x: -8 }}
-    animate={{ opacity: 1, x: 0 }}
-    transition={{ delay: 0.08 + index * 0.035 }}
-  >
-))}
-```
-
-**Expandable content**:
-```tsx
-<AnimatePresence>
-  {isExpanded && (
-    <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: 'auto' }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.25 }}
-    >
-  )}
-</AnimatePresence>
-```
-
-**Interactive feedback** (hover, click):
-```tsx
-// Subtle scale on entrance
-initial={{ opacity: 0, scale: 0.9 }}
-animate={{ opacity: 1, scale: 1 }}
-
-// Pulsing attention grabber
-<motion.div
-  animate={{ scale: [1, 1.5, 1], opacity: [0.3, 0, 0.3] }}
-  transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
-/>
-```
+Animations are plain CSS: Tailwind transitions, the `animate-*` classes in `tailwind.config.ts` (`fade-in`, `fade-in-up`, `scale-in`, `accordion-*`), and `tailwindcss-animate` for Radix open/close states. There is no animation library in the project; don't add one for a small effect.
 
 ### Performance Rules
 - Keep animation durations between 0.15s - 0.35s
-- Use `transition={{ type: 'spring' }}` sparingly (only for layout animations)
-- Always use `AnimatePresence` when conditionally rendering Motion components
 - Avoid animating `width` or complex CSS properties; prefer `opacity`, `x`, `y`, `scale`
 
 ---
@@ -479,42 +354,7 @@ export function PrintSong() {
 
 ## Component File Organization
 
-```
-/src/app/
-  ├── components/
-  │   ├── Header.tsx              # Global navigation
-  │   ├── LanguageSelector.tsx    # Future feature
-  │   ├── LineInsights.tsx        # ⭐ Word-by-word analysis panel
-  │   ├── SongCard.tsx            # Song list item
-  │   ├── UploadSection.tsx       # Future feature
-  │   └── ui/                     # Reusable primitives
-  ├── pages/
-  │   ├── Home.tsx                # Main song library
-  │   ├── SongDetail.tsx          # ⭐ Primary learning interface
-  │   └── PrintSong.tsx           # Print-optimized view
-  ├── data/
-  │   └── songs.ts                # ⭐ Shared song data
-  ├── routes.ts                   # React Router configuration
-  └── App.tsx                     # Router provider
-
-/src/styles/
-  ├── theme.css                   # Design tokens, base styles
-  └── fonts.css                   # Font imports ONLY
-```
-
-### Component Responsibilities
-
-**LineInsights.tsx**: 
-- Display selected lyric line
-- Word-by-word breakdown with click interaction
-- Cultural context expandable section
-- Close handler
-
-**SongDetail.tsx**:
-- Two-column layout (lyrics + insights)
-- Line selection state management
-- Translation toggle
-- Print CTA
+See the directory structure in `CLAUDE.md`.
 
 ---
 
@@ -576,16 +416,15 @@ Before merging features, verify:
 - [ ] No hardcoded font weights or line heights (unless intentional)
 
 **Colors**:
-- [ ] Motion components use explicit `rgba()` or `hex` values, not Tailwind classes
-- [ ] Dark navy palette maintained (`#0b1628`, `#0d1b30`, `#162040`)
-- [ ] Cyan accents for primary (`#06b6d4` / `rgba(6,182,212,...)`)
-- [ ] Purple accents for cultural context (`#c084fc`)
+- [ ] Only theme classes (`bg-card`, `text-primary`, `border-border`...), no hex values
+- [ ] Teal (`primary`) for main actions, yellow (`accent`) for cultural notes
+- [ ] Looks right in the LUX theme too
 
 **Flat Design**:
 - [ ] No gradients (except logo)
 - [ ] No glows
 - [ ] No box shadows
-- [ ] Borders use `border-slate-800` or `border-slate-700/60`
+- [ ] Borders use `border-border`
 
 **Interactions**:
 - [ ] Click targets are at least 40x40px
@@ -595,8 +434,6 @@ Before merging features, verify:
 
 **Animations**:
 - [ ] Durations between 0.15s - 0.35s
-- [ ] `AnimatePresence` wraps conditional renders
-- [ ] No janky color transitions (use explicit values)
 - [ ] Stagger delays feel natural (0.03-0.05s per item)
 
 **Print-First**:
@@ -619,40 +456,12 @@ Before merging features, verify:
 
 | Need | Solution | File |
 |------|----------|------|
-| Add new color | Use existing palette variables | This doc, theme.css |
-| Animate a component | Use Motion with explicit rgba values | Any component |
+| Add new color | Use an existing theme class | `globals.css` |
+| Animate a component | A Tailwind transition or `animate-*` class | `tailwind.config.ts` |
 | Size text | Follow typography hierarchy | This doc |
-| Add word metadata | Use progressive disclosure (tooltip/expandable) | LineInsights.tsx |
-| Create print feature | New route + window.open() | pages/Print*.tsx |
-| Show/hide content | AnimatePresence + state | Any component |
-
-### Common Patterns
-
-```tsx
-// Standard card container
-<div 
-  className="rounded-2xl border border-slate-800 p-5"
-  style={{ backgroundColor: '#0d1b30' }}
->
-
-// Interactive button
-<button 
-  className="px-4 py-2 rounded-xl text-sm border border-slate-700 hover:border-slate-600 transition-all"
-  style={{ backgroundColor: '#162040' }}
->
-
-// Cyan accent button
-<button 
-  className="px-4 py-2 rounded-xl text-sm border border-cyan-500/50 text-cyan-300"
-  style={{ backgroundColor: 'rgba(6,182,212,0.08)' }}
->
-
-// Motion entrance
-<motion.div
-  initial={{ opacity: 0, y: 12 }}
-  animate={{ opacity: 1, y: 0 }}
->
-```
+| Add word metadata | Use progressive disclosure (tooltip/expandable) | `ExplanationPanel.tsx` |
+| Create print feature | New route + window.open() | `src/app/print-*/` |
+| Show/hide content | State, or a Radix primitive | `src/components/ui/` |
 
 ---
 

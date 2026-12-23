@@ -6,10 +6,10 @@ When the user wants to explore design directions for a LyricsLeap feature.
 
 No matter how "exploratory" the conversation, these hold:
 
-- Palette is fixed: `#0b1628`, `#0d1b30`, `#162040`, `#06b6d4`, `#c084fc`, and the border rgbas. New colors are not on the table.
+- Palette is fixed: the theme classes in `globals.css`. New colors are not on the table.
 - Flat: no gradients, no glows, no shadows.
 - Typography scale is fixed (see [quick-reference.md](quick-reference.md)).
-- `motion/react` is the animation library, used with explicit rgba values in `style`.
+- Animation is Tailwind transitions and `animate-*` classes; no animation library.
 
 **Variants should differ in layout, hierarchy, interaction, or information architecture — not in visual style.** A "bold alternative" with a purple-to-orange gradient or a neon glow is out of bounds. If the user asks for something visually distinctive, point at these constraints and ask whether they want to revise [DEVELOPER_GUIDE.md](../../../../DEVELOPER_GUIDE.md) first.
 

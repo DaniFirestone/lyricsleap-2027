@@ -336,6 +336,7 @@ export function useFlashcardDeck({
     flashcards: deckCards,
     /** Session-only cards; restoring a session or importing a shared deck sets these. */
     setFlashcards,
+    sessionCards: flashcards,
     sessionCardCount: sessionCards.length,
     songKey: song?.songKey ?? null,
     deckTerms,

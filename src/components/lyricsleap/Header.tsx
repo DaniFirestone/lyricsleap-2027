@@ -60,7 +60,7 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
     forgetLocalData();
     toast({
       title: 'Saved song cleared',
-      description: 'It was removed from this browser. Your current tab is still intact, and saved words stay in palabra cita.',
+      description: 'It was removed from this browser, and "Remember my song" is now off. This tab stays open, and your saved words stay in palabra cita.',
     });
   };
 

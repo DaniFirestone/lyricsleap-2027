@@ -13,7 +13,7 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 - `npm run dev` — dev server (Turbopack)
 - `npm run build` / `npm start` — production build + run
 - `npm run typecheck` — `tsc --noEmit`
-- `npm run lint` — `next lint` (currently broken: `.eslintrc.json` extends `next/typescript` which fails to load)
+- `npm run lint` — `next lint` (a few known warnings, no errors)
 - `npm test` — Vitest unit tests (node env)
 - `npm run prewarm` — fill the shared Firestore cache for the sample songs (needs `ANTHROPIC_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS`)
 - Model eval for the song analysis: `npx vite-node --config vitest.config.ts scripts/eval-song-analysis.ts` (`-- --check` validates the gold set for free)
@@ -21,10 +21,10 @@ For design, typography, and interaction standards, see `DEVELOPER_GUIDE.md`.
 
 ## Core Technologies
 
-- **Next.js 15.5.9**, **React 18.3.1**, TypeScript, Tailwind CSS
+- **Next.js 15**, **React 18.3.1**, TypeScript, Tailwind CSS
 - **Anthropic SDK** (`@anthropic-ai/sdk`) for all LLM calls, through `callClaude` in `src/ai/client.ts`
 - **Radix UI** primitives in `src/components/ui/`
-- State: plain React hooks — everything hangs off `src/app/HomePageClient.tsx`
+- State: plain React hooks — everything hangs off `src/app/HomePageClient.tsx`. The open song is kept in `src/lib/session-storage.ts`: for the tab always, and on the device when "Remember my song" is on
 
 ## Directory Structure
 
@@ -94,7 +94,7 @@ Types for flashcards, AI explanation outputs, word details.
 1. **Content flow** — user pastes/selects → split into lines → `InteractiveTextView` renders clickable lines + words → selecting a line reads its translation, cultural notes and word details from the song analysis.
 2. **Word popovers** — click a word in the lyrics (or its Word-by-Word chip) to see translation, POS (via `posLabel`), conjugation + person (via `conjugationPhrase`), `standardForm` for slang (e.g. `llegao → llegado`), `rootWord` for non-matching lemmas. Polysemous Spanish words get an orange-highlighted translation.
 3. **Flashcards = palabra cita** — add a word or note from its popover/panel, or "Build my deck": one sorter that lists the song's slang/idiom notes first, then key words (mark known/unknown, add the unknown). Every path saves a cita with `makeSongCita` in `src/lib/cita/song-cita.ts`: the lyric line with the word blanked (whole-word match via `segmentLine`), gloss from the word translation or note, lemma from `rootWord`, the line translation from the song analysis, and a source line back to the song. No AI call, and lyrics are never sent to Claude for it. The deck panel ("Citas from this song") lists them with Review these now (`/cita/review?song=<songKey>`); loading another song no longer wipes them. Show options distractors for song citas come from `distractorsFor` (same part of speech, similar length, deterministic). `makeFlashcard` is only the fallback for session-only cards.
-4. **Simple | Detailed view** — one switch at the top of the insights panel (`ViewModeSwitch` in `ExplanationPanel.tsx`), saved on the device as `viewMode` in `PreferencesContext` (default Simple; "Forget local data" resets it). Simple hides the popover's part-of-speech label, waits for "Show examples" before calling `generateWordExamples`, hides the "Other meanings" toggle, and shows grammar notes as a quiet "Grammar notes for this line" link. Detailed shows all of it. It changes only what is shown, never the AI requests, so the song analysis cache stays one entry per song. New optional extras should be hidden in Simple; `view_mode_change` analytics tracks use.
+4. **Simple | Detailed view** — one switch at the top of the insights panel (`ViewModeSwitch` in `ExplanationPanel.tsx`), saved on the device as `viewMode` in `PreferencesContext` (default Simple; "Clear saved song" resets it). Simple hides the popover's part-of-speech label, waits for "Show examples" before calling `generateWordExamples`, hides the "Other meanings" toggle, and shows grammar notes as a quiet "Grammar notes for this line" link. Detailed shows all of it. It changes only what is shown, never the AI requests, so the song analysis cache stays one entry per song. New optional extras should be hidden in Simple; `view_mode_change` analytics tracks use.
 5. **Song analysis + caching** — when a song loads, `HomePageClient.tsx` starts a `SongAnalysisRunner` that analyzes every unique line in chunks and fills the session line cache, so line clicks render instantly. Clicking or hovering a line moves its chunk to the front; a line that failed or expired from the session cache is re-queued with `reanalyze` (same request, so the server answers from its cache). Hover and neighbor prefetch never call flows directly; only a click that the analysis can't serve in 12s falls back to a single-line `analyzeSongChunk` call, so every line's answer comes from the same flow. Show Translation and Print read line translations from the analysis and translate only the missing lines. Server actions cache in Firestore.
 6. **Analytics** — `analytics.featureUsed(...)` calls throughout `HomePageClient.tsx` track flashcard adds, song loads, etc.
 7. **Admin `/admin/audit`** — browsable table of recent AI invocations (inputs, outputs, env, time and cost) for debugging prompts, behind the admin sign-in.
@@ -113,7 +113,7 @@ When adding a flow, follow this pattern exactly. Keep prompts terse and structur
 
 ## Configuration Notes
 
-- `next.config.ts` ignores TypeScript and ESLint build errors in production — do not rely on build to catch type errors; run `npm run typecheck` locally.
+- `npm run build` fails on type and lint errors, and `main` deploys by itself, so run `npm run typecheck` and `npm run lint` before merging.
 - Path alias: `@/*` → `./src/*`
 - Tailwind custom animations and color tokens — see `tailwind.config.ts` and `DEVELOPER_GUIDE.md`.
 - Firebase App Hosting is configured via `apphosting.yaml`.
@@ -123,5 +123,5 @@ When adding a flow, follow this pattern exactly. Keep prompts terse and structur
 - Vitest unit tests (`npm test`) cover tokenizing, caching, song analysis planning and the runner, schemas and error mapping, and palabra cita. No component or e2e tests.
 - `*.emulator.test.ts` (cita sync, song library) run only against the Firestore emulator: `firebase emulators:exec --only firestore --project demo-cita "npx vitest run emulator"` (firebase-tools isn't a dependency; install it anywhere).
 - To click through the app without spending tokens, point `ANTHROPIC_BASE_URL` at a small fake server and run `npm run build && npx next start`.
-- `npm run lint` is currently broken (missing `next/typescript` config) — worth fixing, but existing diffs don't block on it.
+- `.github/workflows/checks.yml` runs lint, typecheck, tests and the build on every pull request.
 - When touching an AI flow, also update any caller in `HomePageClient.tsx` / components that reads the changed fields.

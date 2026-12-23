@@ -35,29 +35,6 @@
     --ring: 180 65% 55%;
 
     --radius: 0.75rem;
-
-    /* Material 3 surface levels */
-    --surface-1: 215 55% 16%;
-    --surface-2: 215 50% 18%;
-    --surface-3: 215 45% 20%;
-    --surface-4: 215 40% 22%;
-    --surface-5: 215 35% 24%;
-
-    /* Sidebar specific colors */
-    --sidebar-background: 215 65% 12%;
-    --sidebar-foreground: 0 0% 95%;
-    --sidebar-primary: 180 65% 55%;
-    --sidebar-primary-foreground: 215 65% 10%;
-    --sidebar-accent: 45 100% 60%;
-    --sidebar-accent-foreground: 215 65% 10%;
-    --sidebar-border: 215 45% 22%;
-    --sidebar-ring: 180 65% 55%;
-
-    --chart-1: 180 65% 55%; /* Primary teal */
-    --chart-2: 45 100% 60%; /* Accent yellow */
-    --chart-3: 220 62% 30%; /* Secondary navy lighter */
-    --chart-4: 145 60% 55%; /* Green */
-    --chart-5: 280 60% 65%; /* Purple */
   }
 
   /* LUX Theme - Modern Refined Aesthetic */
@@ -124,14 +101,6 @@
     --ring: 180 65% 55%;
 
     /* Sidebar dark theme */
-    --sidebar-background: 215 65% 12%;
-    --sidebar-foreground: 0 0% 95%;
-    --sidebar-primary: 180 65% 55%;
-    --sidebar-primary-foreground: 215 65% 10%;
-    --sidebar-accent: 45 100% 60%;
-    --sidebar-accent-foreground: 215 65% 10%;
-    --sidebar-border: 215 45% 22%;
-    --sidebar-ring: 180 65% 55%;
   }
 }
 
@@ -165,56 +134,6 @@
   }
 }
 
-/* Modern glassmorphism utilities */
-@layer utilities {
-  .glass {
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .glass-card {
-    background: rgba(255, 255, 255, 0.03);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  }
-
-  .glass-strong {
-    background: rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-  }
-
-  .glow-primary {
-    box-shadow: 0 0 20px rgba(51, 153, 255, 0.4), 0 0 40px rgba(51, 153, 255, 0.15);
-  }
-
-  .glow-accent {
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.4), 0 0 40px rgba(0, 255, 255, 0.15);
-  }
-
-  .glow-secondary {
-    box-shadow: 0 0 20px rgba(102, 178, 255, 0.4), 0 0 40px rgba(102, 178, 255, 0.15);
-  }
-}
-
-/* 3D Flip Styles for Flashcards */
-.preserve-3d {
-  transform-style: preserve-3d;
-}
-.rotate-y-180 {
-  transform: rotateY(180deg);
-}
-.backface-hidden {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden; /* For Safari */
-}
-
-
 /* Print specific styles */
 @media print {
   body {
@@ -235,16 +154,6 @@
   
   [role="dialog"], [data-radix-dialog-overlay] {
     display: none !important;
-  }
-}
-
-.break-inside-avoid-page {
-  break-inside: avoid-page;
-}
-
-@media (max-width: 400px) and (orientation: portrait) {
-  .hide-on-portrait-small {
-    display: none;
   }
 }
 
