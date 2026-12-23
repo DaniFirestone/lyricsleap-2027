@@ -5,9 +5,9 @@
 export const WHATS_NEW = {
   date: 'December 2026',
   items: [
+    'Print a song with its slang notes and your saved words, then fold the page to test yourself.',
     'Suggest a song you’d like to see here.',
     'Save words from a song as flashcards and practice them later (palabra cita).',
     'Choose a Simple or Detailed view while you read.',
-    'The whole song is explained in the background, so most lines open right away.',
   ],
 };
