@@ -27,10 +27,11 @@ export async function AdminShell({
         <div className="container mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-sm sm:px-8">
           <nav className="flex items-center gap-4">
             <Link href="/admin" className="font-semibold text-primary">Admin</Link>
+            <Link href="/admin/songs" className="text-muted-foreground hover:text-foreground">Songs</Link>
             <Link href="/admin/feedback" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
               Feedback <FeedbackCountBadge count={count} />
             </Link>
-            <Link href="/admin/audit" className="text-muted-foreground hover:text-foreground">AI audit log</Link>
+            <Link href="/admin/audit" className="text-muted-foreground hover:text-foreground">AI log</Link>
           </nav>
           <div className="flex items-center gap-2 text-muted-foreground">
             <span className="hidden sm:inline">{admin.email}</span>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setCacheBackend, withCache, type CacheBackend } from '@/lib/ai-cache';
+import { forgetCached, keepCached, setCacheBackend, withCache, type CacheBackend } from '@/lib/ai-cache';
 
 // In-memory backend — no Firebase, no credentials
 function makeMemoryBackend(): CacheBackend & { _store: Map<string, { result: unknown; expiry: number }> } {
@@ -14,6 +14,9 @@ function makeMemoryBackend(): CacheBackend & { _store: Map<string, { result: unk
     },
     async addAudit() {
       // no-op
+    },
+    async delete(key) {
+      _store.delete(key);
     },
   };
 }
@@ -159,6 +162,54 @@ describe('withCache — errors', () => {
 
     await expect(cached({ q: 'x' } as any)).rejects.toThrow('boom');
     await expect(cached({ q: 'x' } as any)).resolves.toBe('ok');
+    expect(flowFn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('keepCached / forgetCached', () => {
+  it('keeps an answer past its normal expiry', async () => {
+    const flowFn = vi.fn().mockResolvedValue({ answer: 1 });
+    const cached = withCache('keep-test', 1_000, flowFn);
+    await cached({ q: 'a' });
+
+    expect(await keepCached('keep-test', { q: 'a' })).toBe(true);
+    vi.advanceTimersByTime(365 * 24 * 60 * 60 * 1000);
+    await cached({ q: 'a' });
+
+    expect(flowFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the first write, so the short expiry cannot land last', async () => {
+    let release = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const writes: number[] = [];
+    let first = true;
+    setCacheBackend({
+      async get() { return null; },
+      async set(_key, payload) {
+        if (first) { first = false; await slow; }
+        writes.push(payload.expiry);
+      },
+      async addAudit() {},
+    });
+    await withCache('keep-order-test', 1_000, async () => 'x')({ q: 'a' });
+    const keeping = keepCached('keep-order-test', { q: 'a' });
+    release();
+    await keeping;
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toBeGreaterThan(writes[0]);
+  });
+
+  it('says when there is nothing to keep', async () => {
+    expect(await keepCached('keep-empty-test', { q: 'a' })).toBe(false);
+  });
+
+  it('forgets an answer', async () => {
+    const flowFn = vi.fn().mockResolvedValue('x');
+    const cached = withCache('forget-test', 60_000, flowFn);
+    await cached({ q: 'a' });
+    await forgetCached('forget-test', { q: 'a' });
+    await cached({ q: 'a' });
     expect(flowFn).toHaveBeenCalledTimes(2);
   });
 });
