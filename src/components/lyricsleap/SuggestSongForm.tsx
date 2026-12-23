@@ -57,7 +57,7 @@ export function SuggestSongForm() {
             {done === 'listed'
               ? 'You can find it under “Pick a song” on the start screen.'
               : 'Every song is checked first. If it’s approved, it appears under “Pick a song”.'}
-            {done === 'saved' && !cleared && ' To read it now, paste the lyrics on the start screen. Only you will see them.'}
+            {done === 'saved' && !cleared && ' To read it now, paste the lyrics on the start screen. They won’t be published.'}
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild><Link href="/">Go to the start screen</Link></Button>

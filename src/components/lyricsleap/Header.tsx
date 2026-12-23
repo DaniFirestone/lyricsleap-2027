@@ -58,8 +58,8 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
   const handleForget = () => {
     forgetLocalData();
     toast({
-      title: 'Saved data cleared',
-      description: 'Your stored lyrics and flashcards were removed from this browser. Your current tab is still intact.',
+      title: 'Saved song cleared',
+      description: 'It was removed from this browser. Your current tab is still intact, and saved words stay in palabra cita.',
     });
   };
 
@@ -103,8 +103,14 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                       </div>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {rememberSession 
-                          ? 'Your work is saved on this device for your next visit. We never see or store your data.' 
-                          : 'Your work is temporary and will be cleared when you close this tab. Nothing is saved to our servers.'}
+                          ? 'Your song is saved on this device for your next visit.'
+                          : 'Your song is cleared from this browser when you close the tab.'}{' '}
+                        Flashcards you save (palabra cita) stay on this device, unless you sign in there to sync them to
+                        your account.
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                        Songs and text you open are sent to an AI (Claude, by Anthropic) to explain them, and a copy
+                        is kept on our servers to check quality. Please don&apos;t paste anything private.
                       </p>
                     </div>
                   </div>
@@ -114,10 +120,10 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
                       <Label htmlFor="remember-session" className="text-sm font-medium">
-                        Remember my work
+                        Remember my song
                       </Label>
                       <p className="text-[11px] text-muted-foreground mt-1 leading-tight">
-                        Keep my lyrics and flashcards persistent even after I close the browser.
+                        Keep my song here after I close the browser.
                       </p>
                     </div>
                     <Switch
@@ -136,7 +142,7 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                     className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 h-8"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    Clear all saved data
+                    Clear saved song
                   </Button>
                 </div>
               </PopoverContent>

@@ -1,24 +1,23 @@
 
 import type { Metadata } from 'next';
 import { LyricsLeapHeader } from '@/components/lyricsleap/Header';
-import { AboutPageClient } from '@/components/lyricsleap/AboutPageClient';
+import { AboutPageContent } from '@/components/lyricsleap/AboutPageContent';
 
 
 export const metadata: Metadata = {
   title: 'About LyricsLeap',
-  description: 'Learn about the story behind LyricsLeap, view release notes, and find out how to provide feedback or support the project.',
+  description: 'Learn a language from the songs you love, line by line, then print the song with its translation. Meet Dani, who built it, and send feedback.',
   openGraph: {
     title: 'About LyricsLeap',
-    description: 'The story behind the interactive language learning app.',
+    description: 'Learn a language from the songs you love, then print the song with its translation.',
   },
 };
 
 export default function AboutPage() {
-
   return (
     <>
       <LyricsLeapHeader />
-      <AboutPageClient />
+      <AboutPageContent />
     </>
   );
 }
