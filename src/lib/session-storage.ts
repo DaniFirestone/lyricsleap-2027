@@ -6,14 +6,14 @@ const SCHEMA_VERSION = 1 as const;
 export interface SessionSnapshot {
   schemaVersion: typeof SCHEMA_VERSION;
   originalText: string;
-  lines: string[];
   contentTitle: string;
   contentArtist?: string;
   contentLanguages?: string;
   currentLanguage: string;
-  flashcards: Flashcard[];
-  selectedLineIndex: number | null;
-  selectedWord: { word: string; lineIndex: number; wordIndex: number } | null;
+  /** Set for songs from the library, so their share link still works after a reload. */
+  librarySlug?: string;
+  /** Cards that aren't saved as citas (shared decks, words not found in a line). */
+  sessionCards: Flashcard[];
   fullTranslationLines: string[] | null;
   lineLanguages: string[] | null;
   showInlineTranslations: boolean;
@@ -69,16 +69,6 @@ export function writeSession(payload: SessionPayload, options: SessionWriteOptio
     }
   } catch (err) {
     console.debug('[session-storage] write failed', err);
-  }
-}
-
-export function clearSession(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.removeItem(SESSION_KEY);
-    window.localStorage.removeItem(SESSION_KEY);
-  } catch (err) {
-    console.debug('[session-storage] clear failed', err);
   }
 }
 

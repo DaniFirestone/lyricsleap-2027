@@ -75,8 +75,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, [preferredLanguage, viewMode, rememberSession]);
 
+  const setRememberSession = (v: boolean) => {
+    setRememberSessionState(v);
+    // Cleared here as well as on the song page, since the switch is in every page's header.
+    if (!v) clearPersistedSession();
+  };
+
+  /** Also turns "Remember my song" off, or the open song would be saved again right away. */
   const forgetLocalData = () => {
-    clearPersistedSession();
+    setRememberSession(false);
     setViewModeState(DEFAULTS.viewMode);
   };
 
@@ -88,7 +95,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         viewMode,
         setViewMode: setViewModeState,
         rememberSession,
-        setRememberSession: setRememberSessionState,
+        setRememberSession,
         forgetLocalData,
         isHydrated,
       }}

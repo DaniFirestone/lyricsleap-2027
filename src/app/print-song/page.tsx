@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import './print-song.css';
 import { Printer } from 'lucide-react';
@@ -89,7 +90,7 @@ export default function PrintSongPage() {
         <h1 className="mb-2 text-xl font-semibold">There&apos;s no song here to print</h1>
         <p className="mb-6 text-base text-slate-700">Open a song in LyricsLeap, then press Print above the lyrics.</p>
         <Button asChild className="shadow-none hover:shadow-none">
-          <a href="/">Go to LyricsLeap</a>
+          <Link href="/">Go to LyricsLeap</Link>
         </Button>
       </Message>
     );

@@ -13,10 +13,8 @@ Run this after any UI edit, or when asked to review a component. Report violatio
 
 ## Colors
 
-- [ ] Motion components use explicit `rgba()`/hex in `style`, not Tailwind classes — grep: `<motion\.` lines with `className=.*bg-|border-` color utilities
-- [ ] Dark navy palette used (`#0b1628`, `#0d1b30`, `#162040`) — grep: any hex like `#[0-9a-f]{6}` that's not in the palette
-- [ ] Cyan for primary (`#06b6d4` / `rgba(6,182,212,...)`)
-- [ ] Purple for cultural context (`#c084fc`)
+- [ ] Theme classes only, no hex or Tailwind cyan/slate/purple — grep: `#[0-9a-fA-F]{6}|(cyan|slate|purple)-[0-9]`
+- [ ] Teal (`primary`) for main actions, yellow (`accent`) for cultural notes
 - [ ] No new palette colors introduced
 
 ## Flat design
@@ -25,7 +23,7 @@ Run this after any UI edit, or when asked to review a component. Report violatio
 - [ ] **No `shadow-*`** except on the logo — grep: `shadow-(sm|md|lg|xl|2xl|soft|medium|large|xl|inner|glow)`
 - [ ] **No glow classes** — grep: `glow-(primary|accent|secondary)`
 - [ ] **No glassmorphism utilities** on new code — grep: `\.glass(-strong|-card)?|backdrop-blur`
-- [ ] Borders use `border-slate-800` or `border-slate-700/60`
+- [ ] Borders use `border-border`
 
 ## Interactions
 
@@ -35,9 +33,7 @@ Run this after any UI edit, or when asked to review a component. Report violatio
 
 ## Animations
 
-- [ ] Imports from `motion/react`, not `framer-motion` — grep: `from 'framer-motion'`
 - [ ] Durations 0.15s–0.35s (`duration: 0.15`–`0.35`, or tailwind `duration-200`–`duration-300`)
-- [ ] `<AnimatePresence>` wraps every conditional Motion render
 - [ ] Staggered lists use delays in the 0.03–0.05s per-item range
 - [ ] No animation of `width` or complex CSS properties
 

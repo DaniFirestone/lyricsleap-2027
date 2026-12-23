@@ -113,7 +113,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
   const [showEditDetailsModal, setShowEditDetailsModal] = useState(false);
 
   const {
-    flashcards, setFlashcards, sessionCardCount, songKey, deckTerms, isCreatingFlashcards,
+    flashcards, sessionCards, setFlashcards, sessionCardCount, songKey, deckTerms, isCreatingFlashcards,
     handleAddToFlashcards, handleQuickAddToFlashcards, handleRemoveFlashcard, handleRemoveFlashcardByTerm,
     handleBuildDeck, handleCreateFlashcardsFromTriage, triage,
   } = useFlashcardDeck({
@@ -228,29 +228,33 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
     } else {
       const snap = readSession();
       if (snap) {
-        setOriginalText(snap.originalText);
-        setLines(snap.lines);
-        setContentTitle(snap.contentTitle);
-        setContentArtist(snap.contentArtist);
-        setContentLanguages(snap.contentLanguages);
-        setCurrentLanguage(snap.currentLanguage);
-        setFlashcards(snap.flashcards);
-        setFullTranslationLines(snap.fullTranslationLines);
-        setLineLanguages(snap.lineLanguages);
-        setShowInlineTranslations(snap.showInlineTranslations);
-        setUseMultilingualMode(snap.useMultilingualMode);
-        setFullTranslationFetched(snap.fullTranslationLines !== null);
-        const urlHasView = urlParams.has('line') || urlParams.has('panel');
-        if (!urlHasView && snap.selectedLineIndex !== null) {
-          const seed = new URLSearchParams(urlParams);
-          seed.set('line', String(snap.selectedLineIndex));
-          if (snap.selectedWord) seed.set('word', String(snap.selectedWord.wordIndex));
-          router.replace(`/?${seed.toString()}`);
+        handleContentSubmit(snap.originalText, snap.currentLanguage, snap.contentTitle, snap.contentArtist, snap.contentLanguages, snap.librarySlug, true);
+        setFlashcards(snap.sessionCards ?? []);
+        setLineLanguages(snap.lineLanguages ?? null);
+        setUseMultilingualMode(!!snap.useMultilingualMode);
+        if (snap.fullTranslationLines) {
+          setFullTranslationLines(snap.fullTranslationLines);
+          setFullTranslationFetched(true);
+          setShowInlineTranslations(!!snap.showInlineTranslations);
         }
       }
     }
     setIsHydrated(true);
   }, [router, toast]);
+
+  // Keeps the open song through a reload or a visit to another page, and between
+  // visits when "Remember my song" is on. Waits until the saved song has been read.
+  useEffect(() => {
+    if (!prefsHydrated || !isHydrated) return;
+    writeSession({
+      originalText, contentTitle, contentArtist, contentLanguages, currentLanguage, librarySlug,
+      sessionCards, fullTranslationLines, lineLanguages, showInlineTranslations, useMultilingualMode,
+    }, { persistAcrossTabs: rememberSession });
+  }, [
+    prefsHydrated, isHydrated, rememberSession, originalText, contentTitle, contentArtist, contentLanguages,
+    currentLanguage, librarySlug, sessionCards, fullTranslationLines, lineLanguages, showInlineTranslations,
+    useMultilingualMode,
+  ]);
 
   useEffect(() => {
     if (!prefsHydrated || !isHydrated) return;
@@ -267,7 +271,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
 
   const showLearnReviewSections = !!originalText;
 
-  const handleContentSubmit = async (text: string, language: string, title?: string, artist?: string, languages?: string, slug?: string) => {
+  const handleContentSubmit = async (text: string, language: string, title?: string, artist?: string, languages?: string, slug?: string, restored = false) => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
@@ -291,7 +295,13 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       }
     }
 
-    clearAnalysisCache();
+    if (!restored) clearAnalysisCache();
+
+    // A ?song= link names the song it opened; drop it once another song replaces that one,
+    // or a reload would bring the old song back.
+    if (isHydrated && new URLSearchParams(window.location.search).has('song')) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
 
     // Analyze the whole song in the background, top first. Each analyzed line
     // lands in the line cache, so clicking it fills the panel instantly.
@@ -356,7 +366,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
     setDeepDiveData(null);
 
 
-    if (text.trim()) {
+    if (text.trim() && !restored) {
       const contentType = finalTitle && finalArtist ? 'sample' : (title ? 'upload' : 'paste');
       analytics.songLoaded(
         finalTitle || 'Unknown',
