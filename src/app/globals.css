@@ -214,15 +214,17 @@
 
 .cita-blank {
   display: inline-block;
-  min-width: 56px;
-  border-bottom: 1px solid var(--cita-ink-3);
-  padding: 0 4px;
-  color: var(--cita-ink-2);
+  min-width: 96px;
+  border-bottom: 2px solid var(--cita-link);
+  border-radius: 6px 6px 0 0;
+  background: var(--cita-paper-2);
+  padding: 0 8px;
+  color: var(--cita-ink);
 }
 
 .cita-cursor {
   display: inline-block;
-  width: 1px;
+  width: 2px;
   height: 1em;
   background: var(--cita-ink);
   vertical-align: -2px;

@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { answerInSentence, splitAtBlank } from '@/lib/cita/format';
 import type { EvaluationCategory, Sentence } from '@/lib/cita/types';
 import { AccentRow } from './AccentRow';
@@ -22,7 +22,8 @@ interface Props {
   value: string;
   onChange: (next: string) => void;
   onSubmit: () => void;
-  onPlayAudio: () => void;
+  /** The meaning and hints: between the sentence and the accent keys. */
+  children?: ReactNode;
 }
 
 /**
@@ -30,7 +31,7 @@ interface Props {
  * visually hidden so the phone keyboard opens; the accent row sits below.
  */
 export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function SentenceCard(
-  { sentence, phase, reveal, value, onChange, onSubmit, onPlayAudio },
+  { sentence, phase, reveal, value, onChange, onSubmit, children },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,7 +45,7 @@ export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function Sente
   return (
     <div className="flex flex-col">
       <div
-        className="font-cita-serif text-[19px] leading-[1.6] text-cita-ink md:text-[22px]"
+        className="font-cita-serif text-[26px] leading-[1.5] text-cita-ink md:text-[32px]"
         lang="es"
         onClick={() => phase === 'input' && inputRef.current?.focus()}
       >
@@ -58,20 +59,6 @@ export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function Sente
           <BlankReveal answer={answerInSentence(sentence)} reveal={reveal} />
         )}
         <span>{post}</span>
-        <button
-          type="button"
-          onClick={e => {
-            e.stopPropagation();
-            onPlayAudio();
-          }}
-          className="ml-1.5 inline-flex align-[-2px] text-cita-ink opacity-40 hover:opacity-80"
-          aria-label="Play audio"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-          </svg>
-        </button>
       </div>
 
       {phase === 'input' && (
@@ -84,10 +71,13 @@ export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function Sente
             onKeyDown={e => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                if (value.trim()) onSubmit();
+                // Kept from the reveal's own Enter shortcut, or one press would check and rate.
+                e.stopPropagation();
+                if (value.trim() && !e.repeat) onSubmit();
               }
             }}
-            className="absolute h-px w-px overflow-hidden opacity-0"
+            className="absolute h-px w-px overflow-hidden text-base opacity-0"
+            enterKeyHint="done"
             autoCapitalize="off"
             autoCorrect="off"
             autoComplete="off"
@@ -95,7 +85,8 @@ export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function Sente
             lang="es"
             aria-label="Type the missing word"
           />
-          <div className="mt-6 md:hidden">
+          {children}
+          <div className="mt-5 md:hidden">
             <AccentRow
               onInsert={ch => {
                 onChange(value + ch);

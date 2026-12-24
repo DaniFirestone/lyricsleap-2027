@@ -182,8 +182,8 @@ function Setting<T extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="text-[13px] tracking-[0.06em] text-cita-ink-3">{label}</legend>
-      <div className="mt-2 flex gap-5">
+      <legend className="text-sm font-semibold text-cita-ink">{label}</legend>
+      <div className="flex gap-5">
         {options.map(([v, text]) => (
           <button
             key={v}
@@ -192,7 +192,7 @@ function Setting<T extends string>({
             aria-checked={value === v}
             onClick={() => onChange(v)}
             className={cn(
-              'font-cita-serif text-[16px] underline-offset-4',
+              'min-h-11 text-base underline-offset-4',
               value === v ? 'text-cita-ink underline decoration-cita-ink-3' : 'text-cita-ink-3 hover:text-cita-ink-2',
             )}
           >
@@ -200,7 +200,7 @@ function Setting<T extends string>({
           </button>
         ))}
       </div>
-      {help && <p className="mt-1.5 text-[13px] leading-snug text-cita-ink-3">{help}</p>}
+      {help && <p className="text-sm leading-snug text-cita-ink-2">{help}</p>}
     </fieldset>
   );
 }

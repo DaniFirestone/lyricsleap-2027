@@ -48,7 +48,7 @@ export default function CitaWordPage() {
               <div className="font-cita-serif text-[42px] leading-none" lang="es">
                 {head.lemma}
               </div>
-              <div className="mt-2 font-cita-serif text-[16px] italic text-cita-ink-2">{head.gloss}</div>
+              <div className="mt-2 text-lg text-cita-ink-2">{head.gloss}</div>
               {detailed && head.pos && <div className="mt-1.5 text-[13px] tracking-[0.08em] text-cita-ink-3">{head.pos}</div>}
               <div className="mt-4 flex items-center gap-3 text-[13px] tracking-[0.06em] text-cita-ink-3">
                 {detailed && <Dots filled={agg ? strengthDots(agg.stability) : 0} size={8} />}
@@ -68,11 +68,12 @@ export default function CitaWordPage() {
             <div className="mt-5 text-[13px] tracking-[0.08em] text-cita-ink-3">sentences</div>
             <div className="mt-2">
               {rows.map(({ s, c }) => (
-                <div key={s.id} className={cn('border-b border-cita-rule py-3', !c?.firstSeen && 'opacity-40')}>
-                  <div className="font-cita-serif text-[15px] leading-snug" lang="es">
+                <div key={s.id} className={cn('border-b border-cita-rule py-3', !c?.firstSeen && 'opacity-60')}>
+                  <div className="font-cita-serif text-[19px] leading-snug" lang="es">
                     {c?.firstSeen ? filledSentence(s) : s.text.replace('[____]', '·····')}
                   </div>
-                  <div className="mt-1.5 text-[13px] tracking-[0.04em] text-cita-ink-3">
+                  {c?.firstSeen && s.translation && <div className="mt-1 text-[15px] text-cita-ink-2">{s.translation}</div>}
+                  <div className="mt-1 text-sm text-cita-ink-3">
                     {s.source.kind === 'song' ? `from ${s.source.title} · ` : ''}
                     {c?.lastAttempt
                       ? `${c.lastAttempt.rating === 'again' ? 'forgot' : c.lastAttempt.rating} · ${agoLabel(c.lastAttempt.ratedAt)} · ${dueLabel(c.reviewState.due)}`

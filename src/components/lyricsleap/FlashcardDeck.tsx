@@ -34,26 +34,35 @@ const FlashcardSkeletons = () => (
 );
 
 
-/** One saved word: term, meaning, and its line, with remove. */
+/** One saved word, laid out like the review card: its line with the word marked, then what both mean. */
 const DeckRow = ({ card, onRemoveFlashcard }: { card: FlashcardType, onRemoveFlashcard: (id: string) => void }) => (
-  <li className="flex items-start justify-between gap-3 py-2.5">
+  <li className="flex items-start justify-between gap-2 py-4">
     <div className="min-w-0">
-      <p className="text-sm">
-        <span className="font-cita-serif text-lg italic leading-snug text-cita-ink">{card.term}</span>
-        {card.translation && <span className="text-cita-ink-2"> · {card.translation}</span>}
+      <p className="text-base text-cita-ink-2">
+        <span className="font-cita-serif text-xl leading-snug text-cita-ink">{card.term}</span>
+        {card.translation && <span> · {card.translation}</span>}
       </p>
-      {card.usageExamples?.[0] && (
-        <p className="mt-0.5 truncate font-cita-serif text-sm text-cita-ink-2" title={card.usageExamples[0]}>{card.usageExamples[0]}</p>
+      {card.context ? (
+        <>
+          <p className="mt-1 font-cita-serif text-lg leading-snug text-cita-ink">
+            {card.context.before}
+            <span className="border-b-2 border-cita-link">{card.context.word}</span>
+            {card.context.after}
+          </p>
+          {card.context.translation && <p className="mt-0.5 text-sm text-cita-ink-2">{card.context.translation}</p>}
+        </>
+      ) : (
+        card.usageExamples?.[0] && <p className="mt-1 font-cita-serif text-lg leading-snug text-cita-ink">{card.usageExamples[0]}</p>
       )}
     </div>
     <Button
       variant="ghost"
       size="icon"
-      className="h-7 w-7 shrink-0"
+      className="-mr-2 -mt-1.5 shrink-0 text-cita-ink-3 hover:text-destructive"
       onClick={() => onRemoveFlashcard(card.id)}
       aria-label={`Remove ${card.term}`}
     >
-      <Trash2 className="h-4 w-4 text-destructive/70 hover:text-destructive" />
+      <Trash2 className="h-4 w-4" />
     </Button>
   </li>
 );
@@ -87,14 +96,14 @@ export function FlashcardDeck({
         <div className="text-center py-12">
           <p className="text-muted-foreground">No words saved from this song yet.</p>
           <p className="text-sm text-muted-foreground mt-2">
-            Add words from the lyrics, or use Build my deck. Each one becomes a cita: its line with the word blanked, for daily review.
+            Add words from the lyrics, or use Build my deck. Each one becomes a flashcard: its line with the word missing, for you to fill in.
           </p>
         </div>
       );
     }
 
     return (
-      <ul className="divide-y divide-border/40">
+      <ul className="divide-y divide-cita-rule">
         {flashcards.map((card) => (
           <DeckRow key={card.id} card={card} onRemoveFlashcard={onRemoveFlashcard} />
         ))}
@@ -109,37 +118,29 @@ export function FlashcardDeck({
       {/* Saved words sit on the same cream sheet as palabra cita. */}
       <Card className="cita-theme">
         <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-            <div>
-                <CardTitle className="font-headline text-lg flex items-center">
-                    <Layers className="h-6 w-6 mr-2 text-cita-link" />
-                    Citas from this song {!isCreating && `(${flashcards.length})`}
-                </CardTitle>
-                {flashcards.length > 0 && (
-                  <CardDescription className="text-xs mt-1">Saved to palabra cita. They come up in your daily review.</CardDescription>
-                )}
-            </div>
-            {flashcards.length > 0 && (
-              <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                {onShareDeck && (
-                  <Button onClick={onShareDeck} variant="outline" size="sm">
-                    <Share2 className="mr-2 h-4 w-4" />
-                    Share Deck
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2 pt-4">
+          <CardTitle className="font-headline text-lg flex items-center">
+            <Layers className="h-6 w-6 mr-2 text-cita-link" />
+            Flashcards from this song {!isCreating && `(${flashcards.length})`}
+          </CardTitle>
+          {flashcards.length > 0 && (
+            <CardDescription>They also come up in your daily review.</CardDescription>
+          )}
+          <div className="flex flex-wrap gap-2 pt-3">
             {reviewHref && flashcards.length > 0 && (
-              <Button asChild size="sm">
+              <Button asChild>
                 <Link href={reviewHref}>Review these now</Link>
               </Button>
             )}
-            <Button onClick={onBuildDeck} disabled={anyLoading || !hasContent} variant="outline" size="sm">
+            <Button onClick={onBuildDeck} disabled={anyLoading || !hasContent} variant="outline" className="px-4">
               {isLoadingBuildDeck ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <SearchCheck className="mr-2 h-4 w-4" />}
               Build my deck
             </Button>
+            {onShareDeck && flashcards.length > 0 && (
+              <Button onClick={onShareDeck} variant="ghost" className="px-4">
+                <Share2 className="mr-2 h-4 w-4" />
+                Share
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>

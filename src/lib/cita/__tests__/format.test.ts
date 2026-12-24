@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoLabel, answerInSentence, dueLabel, filledSentence, greetingFor, splitAtBlank, untilLabel } from '../format';
+import { agoLabel, answerInSentence, dueLabel, filledSentence, greetingFor, intervalLabel, meaningCue, splitAtBlank, untilLabel } from '../format';
 import { starter } from './helpers';
 
 const now = new Date('2026-12-14T10:00:00Z').getTime();
@@ -44,5 +44,31 @@ describe('format', () => {
     expect(greetingFor(new Date(2026, 0, 1, 8))).toBe('buenos días');
     expect(greetingFor(new Date(2026, 0, 1, 15))).toBe('buenas tardes');
     expect(greetingFor(new Date(2026, 0, 1, 21))).toBe('buenas noches');
+  });
+});
+
+describe('intervalLabel', () => {
+  const at = (ms: number) => intervalLabel(new Date(now + ms).toISOString(), now);
+  it('is short enough for a button', () => {
+    expect(at(10 * 60_000)).toBe('10 min');
+    expect(at(H)).toBe('1 hour');
+    expect(at(24 * H)).toBe('1 day');
+    expect(at(8 * 24 * H)).toBe('8 days');
+    expect(at(60 * 24 * H)).toBe('2 months');
+    expect(at(800 * 24 * H)).toBe('2 years');
+  });
+});
+
+describe('meaningCue', () => {
+  const cue = (answer: string, lemma: string, gloss: string) => meaningCue({ ...starter('a', lemma, 1, answer), gloss });
+  it('shows the meaning', () => {
+    expect(cue('despierta', 'despertar', 'wakes up')).toBe('wakes up');
+    expect(cue('no', 'no', 'not at all, none')).toBe('not at all, none');
+  });
+  it('hides a meaning that names the word, accents aside', () => {
+    expect(cue('perreo', 'perrear', 'Perrear: to dance close')).toBeNull();
+    expect(cue('así', 'así', 'like this ("asi")')).toBeNull();
+    expect(cue('animal', 'animal', 'animal')).toBeNull();
+    expect(cue('x', 'x', '')).toBeNull();
   });
 });

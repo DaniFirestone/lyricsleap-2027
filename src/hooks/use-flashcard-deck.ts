@@ -11,7 +11,7 @@ import { makeFlashcard, findLineIndexForTerm } from '@/lib/flashcards';
 import { eqIgnoreCase } from '@/lib/utils';
 import { updateCitas, useCitas } from '@/hooks/use-citas';
 import { addSongCita, removeSongCita, replaceSongCita } from '@/lib/cita/collection';
-import { answerInSentence, filledSentence } from '@/lib/cita/format';
+import { answerInSentence, filledSentence, splitAtBlank } from '@/lib/cita/format';
 import { songOf } from '@/lib/cita/queue';
 import { locateInLine, makeSongCita, songKeyFor, type SongCitaInput, type SongInfo } from '@/lib/cita/song-cita';
 import type { Sentence } from '@/lib/cita/types';
@@ -31,6 +31,7 @@ interface DeckContext {
 
 /** A song cita as a card for the deck panel and share links. */
 function citaToFlashcard(cita: Sentence): Flashcard {
+  const [before, after] = splitAtBlank(cita.text);
   const example = cita.translation ? `${filledSentence(cita)} (${cita.translation})` : filledSentence(cita);
   return {
     id: cita.id,
@@ -38,6 +39,7 @@ function citaToFlashcard(cita: Sentence): Flashcard {
     translation: cita.gloss || undefined,
     explanation: !eqIgnoreCase(cita.lemma, cita.answer) ? `From ${cita.lemma}` : '',
     usageExamples: [example],
+    context: { before, word: answerInSentence(cita), after, translation: cita.translation || undefined },
     isEnriched: true,
   };
 }

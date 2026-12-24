@@ -37,6 +37,31 @@ export function dueLabel(iso: string, now = Date.now()): string {
   return `due in ${months} month${months === 1 ? '' : 's'}`;
 }
 
+/** When a card comes back, short enough for a rating button: "10 min", "5 hours", "3 days", "2 months". */
+export function intervalLabel(iso: string, now = Date.now()): string {
+  const ms = Math.max(0, new Date(iso).getTime() - now);
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (ms < HOUR) return `${Math.max(1, Math.round(ms / 60000))} min`;
+  if (ms < DAY) return plural(Math.round(ms / HOUR), 'hour');
+  const days = Math.round(ms / DAY);
+  if (days < 30) return plural(days, 'day');
+  if (days < 365) return plural(Math.round(days / 30), 'month');
+  return plural(Math.round(days / 365), 'year');
+}
+
+/**
+ * The word's meaning, shown with the question so there is one word to recall
+ * rather than any word that fits. Null when it would give the answer away
+ * (a slang note that names the word, or a cognate like "animal").
+ */
+export function meaningCue(s: Sentence): string | null {
+  const gloss = s.gloss.trim();
+  if (!gloss) return null;
+  const words = (t: string) => ` ${t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const text = words(gloss);
+  return [s.answer, s.lemma, ...s.accepted].some(w => w.trim() && text.includes(words(w))) ? null : gloss;
+}
+
 /** How long until the next review, for "next review in 3 hours". */
 export function untilLabel(ms: number): string {
   if (ms <= 0) return 'soon';
