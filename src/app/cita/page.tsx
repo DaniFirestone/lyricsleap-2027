@@ -6,7 +6,7 @@ import { useCitas } from '@/hooks/use-citas';
 import { addTodayBonus, hasStarted, todayBonus } from '@/lib/cita/collection';
 import { greetingFor, untilLabel } from '@/lib/cita/format';
 import { BONUS_INCREMENT, buildQueue, localDayKey } from '@/lib/cita/queue';
-import { lemmaKey } from '@/lib/cita/word-stats';
+import { activeCards, lemmaKey } from '@/lib/cita/word-stats';
 
 export default function CitaHomePage() {
   const { data, sentences, sentencesById, isReady, update } = useCitas();
@@ -22,22 +22,22 @@ export default function CitaHomePage() {
   const stats = useMemo(() => {
     const all = new Set(sentences.map(s => lemmaKey(s.lemma)));
     const met = new Set<string>();
-    const today = new Set<string>();
+    const before = new Set<string>();
     const todayKey = localDayKey();
     for (const c of data.cards) {
       const s = sentencesById.get(c.sentenceId);
       if (!s || !c.firstSeen) continue;
       met.add(lemmaKey(s.lemma));
-      if (localDayKey(new Date(c.firstSeen)) === todayKey) today.add(lemmaKey(s.lemma));
+      if (localDayKey(new Date(c.firstSeen)) !== todayKey) before.add(lemmaKey(s.lemma));
     }
-    return { total: all.size, met: met.size, today: today.size };
+    return { total: all.size, met: met.size, today: met.size - before.size };
   }, [sentences, sentencesById, data.cards]);
 
   const nextDue = useMemo(() => {
     const now = Date.now();
-    const upcoming = data.cards.map(c => new Date(c.reviewState.due).getTime()).filter(t => t > now);
+    const upcoming = [...activeCards(data.cards, sentences).values()].map(c => new Date(c.reviewState.due).getTime()).filter(t => t > now);
     return upcoming.length ? untilLabel(Math.min(...upcoming) - now) : null;
-  }, [data.cards]);
+  }, [data.cards, sentences]);
 
   const allMet = stats.total > 0 && stats.met >= stats.total;
   const newCount = queue.filter(c => !c.firstSeen).length;

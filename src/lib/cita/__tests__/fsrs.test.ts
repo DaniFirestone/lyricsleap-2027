@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedRatings, classifyWord, computeNextReview, createInitialState, isDue, strengthDots, suggestedRating } from '../fsrs';
+import { allowedRatings, classifyWord, computeNextReview, createInitialState, isDue, strengthDots, suggestedRating, wordStep } from '../fsrs';
 
 const now = new Date('2026-12-14T10:00:00');
 const DAY = 86_400_000;
@@ -70,6 +70,19 @@ describe('allowedRatings', () => {
   it('gives the same due date for the same moment, so the button shows what is saved', () => {
     const st = { ...createInitialState(now), state: 2, stability: 20, difficulty: 5, reps: 4, lastReview: new Date(now.getTime() - 20 * DAY).toISOString() };
     expect(computeNextReview(st, 'good', now).due).toBe(computeNextReview(st, 'good', now).due);
+  });
+});
+
+describe('wordStep', () => {
+  it('climbs from new to strong with right answers, and a miss sends it back to learning', () => {
+    let st = createInitialState(now);
+    const steps = [wordStep(st)];
+    for (let i = 0; i < 8; i++) {
+      st = computeNextReview(st, 'good', new Date(st.due));
+      if (wordStep(st) !== steps[steps.length - 1]) steps.push(wordStep(st));
+    }
+    expect(steps).toEqual(['new', 'learning', 'familiar', 'strong']);
+    expect(wordStep(computeNextReview(st, 'again', new Date(st.due)))).toBe('learning');
   });
 });
 

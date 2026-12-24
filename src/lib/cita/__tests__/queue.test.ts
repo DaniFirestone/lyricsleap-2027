@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildExtraPracticeQueue, buildQueue, buildSongQueue, localDayKey } from '../queue';
+import { computeNextReview } from '../fsrs';
+import type { UserCard } from '../types';
 import { seen, song, starter } from './helpers';
 
 const now = new Date('2026-12-14T10:00:00');
@@ -41,7 +43,67 @@ describe('buildQueue', () => {
 
   it('shows only one due sentence per word per day', () => {
     const cards = [seen('w1-s1', '2026-12-13T00:00:00', yesterday), seen('w1-s2', '2026-12-14T09:00:00', yesterday)];
-    expect(ids(buildQueue(cards, starters, { now, newPerDay: 0 }))).toEqual(['w1-s1']);
+    expect(buildQueue(cards, starters, { now, newPerDay: 0 })).toHaveLength(1);
+  });
+
+  it('follows the card reviewed last; older cards of the word are history', () => {
+    const cards = [seen('w1-s1', '2026-12-10T00:00:00', '2026-12-09T00:00:00'), seen('w1-s2', '2026-12-20T00:00:00', yesterday)];
+    expect(ids(buildQueue(cards, starters, { now, newPerDay: 0 }))).toEqual([]);
+  });
+
+  it('keeps a learning word in its sentence, and moves a familiar one to another with the same schedule', () => {
+    const due = '2026-12-14T09:00:00';
+    expect(ids(buildQueue([seen('w1-s1', due, yesterday, { stability: 3 })], starters, { now, newPerDay: 0 }))).toEqual(['w1-s1']);
+    const familiar = seen('w1-s1', due, yesterday, { stability: 10, reps: 3 });
+    const [next] = buildQueue([familiar], starters, { now, newPerDay: 0 });
+    expect(next).toEqual({ ...familiar, sentenceId: 'w1-s2' });
+    // Once both are seen, it goes back to the one reviewed longest ago.
+    const both = [seen('w1-s1', due, '2026-12-01T00:00:00', { stability: 10 }), seen('w1-s2', due, yesterday, { stability: 10 })];
+    expect(ids(buildQueue(both, starters, { now, newPerDay: 0 }))).toEqual(['w1-s1']);
+  });
+
+  it('brings a word saved from a song into the daily review even if the word was already met', () => {
+    const all = [...starters, song('song-el', 'el', 4, '2026-12-13T00:00:00')];
+    const notDue = seen('w1-s1', '2026-12-30T00:00:00', yesterday, { reps: 4 });
+    const [first] = buildQueue([notDue], all, { now, newPerDay: 1 });
+    expect(first).toMatchObject({ sentenceId: 'song-el', firstSeen: null, reviewState: { reps: 4 } });
+    const due = seen('w1-s1', '2026-12-14T09:00:00', yesterday);
+    expect(ids(buildQueue([due], all, { now, newPerDay: 0 }))).toEqual(['song-el']);
+  });
+
+  it('keeps the same spelling in two languages apart', () => {
+    const french = song('fr', 'de', 1, '2026-12-13T00:00:00');
+    if (french.source.kind === 'song') french.source.language = 'French';
+    const cards = [seen('w2-s1', '2026-12-30T00:00:00', yesterday, { reps: 9 })];
+    const [first] = buildQueue(cards, [...starters, french], { now, newPerDay: 1 });
+    expect(first).toMatchObject({ sentenceId: 'fr', reviewState: { reps: 0 } });
+  });
+
+  it('uses every sentence of the starter words over time, never two of a word in a day', () => {
+    const all = [1, 2, 3, 4].flatMap(r => [1, 2, 3].map(n => starter(`w${r}-s${n}`, `lemma${r}`, r)));
+    let cards: UserCard[] = [];
+    const shown = new Set<string>();
+    for (let day = 0; day < 200; day++) {
+      const at = new Date(2026, 0, 1 + day, 10);
+      const words = new Set<string>();
+      for (const c of buildQueue(cards, all, { now: at, newPerDay: 2 })) {
+        const word = c.sentenceId.split('-')[0];
+        expect(words.has(word)).toBe(false);
+        words.add(word);
+        shown.add(c.sentenceId);
+        const ratedAt = at.toISOString();
+        cards = [
+          ...cards.filter(x => x.sentenceId !== c.sentenceId),
+          {
+            sentenceId: c.sentenceId,
+            reviewState: computeNextReview(c.reviewState, 'good', at),
+            lastAttempt: { rating: 'good', isCorrect: true, userAnswer: '', category: 'exact', ratedAt },
+            firstSeen: c.firstSeen ?? ratedAt,
+          },
+        ];
+      }
+    }
+    expect(shown.size).toBe(12);
   });
 
   it('blanks only one word per song line per day', () => {

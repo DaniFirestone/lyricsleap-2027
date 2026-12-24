@@ -82,8 +82,25 @@ export function suggestedRating(isCorrect: boolean, hintsUsed: number): Rating {
 }
 
 const STABILITY_LEARNED_DAYS = 21;
+const STABILITY_FAMILIAR_DAYS = 7;
 const DUE_LEARNED_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How hard a word is asked, easiest first. */
+export const WORD_STEPS = ['new', 'learning', 'familiar', 'strong'] as const;
+export type WordStep = (typeof WORD_STEPS)[number];
+
+/**
+ * The step a word is on, read from its schedule, so nothing extra is stored:
+ * new shows choices, learning asks for typing with the meaning shown, familiar
+ * moves to other sentences, strong also hides the meaning. A miss sends the
+ * card to relearning, which is the learning step.
+ */
+export function wordStep(state: ReviewState): WordStep {
+  if (state.reps === 0) return 'new';
+  if (state.state !== 2 || state.stability < STABILITY_FAMILIAR_DAYS) return 'learning';
+  return state.stability < STABILITY_LEARNED_DAYS ? 'familiar' : 'strong';
+}
 
 /** Learned = settled in long-term memory; returning = keeps being forgotten (a leech, named kindly). */
 export function classifyWord(

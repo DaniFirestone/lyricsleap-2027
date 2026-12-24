@@ -24,6 +24,8 @@ interface Props {
   onSubmit: () => void;
   /** The meaning and hints: between the sentence and the accent keys. */
   children?: ReactNode;
+  /** Choices are on screen: don't open the phone keyboard over them, and leave out the accent keys. */
+  choicesFirst?: boolean;
 }
 
 /**
@@ -31,14 +33,16 @@ interface Props {
  * visually hidden so the phone keyboard opens; the accent row sits below.
  */
 export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function SentenceCard(
-  { sentence, phase, reveal, value, onChange, onSubmit, children },
+  { sentence, phase, reveal, value, onChange, onSubmit, children, choicesFirst = false },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }));
   useEffect(() => {
-    if (phase === 'input') inputRef.current?.focus();
-  }, [phase, sentence.id]);
+    if (phase !== 'input') return;
+    if (choicesFirst && window.matchMedia('(pointer: coarse)').matches) return;
+    inputRef.current?.focus();
+  }, [phase, sentence.id, choicesFirst]);
 
   const [pre, post] = splitAtBlank(sentence.text);
 
@@ -86,14 +90,16 @@ export const SentenceCard = forwardRef<SentenceCardHandle, Props>(function Sente
             aria-label="Type the missing word"
           />
           {children}
-          <div className="mt-5 md:hidden">
-            <AccentRow
-              onInsert={ch => {
-                onChange(value + ch);
-                inputRef.current?.focus();
-              }}
-            />
-          </div>
+          {!choicesFirst && (
+            <div className="mt-5 md:hidden">
+              <AccentRow
+                onInsert={ch => {
+                  onChange(value + ch);
+                  inputRef.current?.focus();
+                }}
+              />
+            </div>
+          )}
         </>
       )}
     </div>
