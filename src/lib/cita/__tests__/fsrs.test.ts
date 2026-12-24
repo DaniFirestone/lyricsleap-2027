@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedRatings, classifyWord, computeNextReview, createInitialState, isDue, strengthDots } from '../fsrs';
+import { allowedRatings, classifyWord, computeNextReview, createInitialState, isDue, strengthDots, suggestedRating } from '../fsrs';
 
 const now = new Date('2026-12-14T10:00:00');
 const DAY = 86_400_000;
@@ -51,13 +51,25 @@ describe('allowedRatings', () => {
   it('offers Hard, Good, Easy after a clean correct answer', () => {
     expect(allowedRatings(true, 0)).toEqual(['hard', 'good', 'easy']);
   });
-  it('offers Forgot, Hard, Good after a wrong answer', () => {
-    expect(allowedRatings(false, 0)).toEqual(['again', 'hard', 'good']);
+  it('has nothing to grade after a wrong answer', () => {
+    expect(allowedRatings(false, 0)).toEqual(['again']);
+    expect(allowedRatings(false, 2)).toEqual(['again']);
   });
-  it('caps at Good after Translate and at Hard after Show options', () => {
+  it('caps at Good after Translate and at Hard after Show choices', () => {
     expect(allowedRatings(true, 1)).toEqual(['hard', 'good']);
     expect(allowedRatings(true, 2)).toEqual(['hard']);
-    expect(allowedRatings(false, 2)).toEqual(['again', 'hard']);
+  });
+  it('always suggests a rating that is on offer', () => {
+    for (const isCorrect of [true, false]) {
+      for (const hints of [0, 1, 2]) expect(allowedRatings(isCorrect, hints)).toContain(suggestedRating(isCorrect, hints));
+    }
+    expect(suggestedRating(true, 0)).toBe('good');
+    expect(suggestedRating(true, 2)).toBe('hard');
+    expect(suggestedRating(false, 0)).toBe('again');
+  });
+  it('gives the same due date for the same moment, so the button shows what is saved', () => {
+    const st = { ...createInitialState(now), state: 2, stability: 20, difficulty: 5, reps: 4, lastReview: new Date(now.getTime() - 20 * DAY).toISOString() };
+    expect(computeNextReview(st, 'good', now).due).toBe(computeNextReview(st, 'good', now).due);
   });
 });
 

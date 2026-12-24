@@ -64,16 +64,21 @@ export function isDue(state: ReviewState, now = new Date()): boolean {
 }
 
 /**
- * The ratings offered after an answer. Forgot only when the answer was wrong,
- * Easy only when right with no hint; Translate caps at Good, Show options at Hard.
+ * The ratings offered after a right answer: Easy only with no hint; Translate
+ * caps at Good, Show choices at Hard. A wrong answer is always `again` (rating
+ * a miss Hard or Good throws the schedule off), unless the learner says it was
+ * right after all, which counts as `suggestedRating(true, …)`.
  */
 export function allowedRatings(isCorrect: boolean, hintsUsed: number): Rating[] {
-  const out: Rating[] = [];
-  if (!isCorrect) out.push('again');
-  out.push('hard');
-  if (hintsUsed < 2) out.push('good');
-  if (isCorrect && hintsUsed < 1) out.push('easy');
-  return out;
+  if (!isCorrect) return ['again'];
+  if (hintsUsed >= 2) return ['hard'];
+  return hintsUsed === 1 ? ['hard', 'good'] : ['hard', 'good', 'easy'];
+}
+
+/** The rating the answer itself earns; the review's main button and Enter use it. */
+export function suggestedRating(isCorrect: boolean, hintsUsed: number): Rating {
+  if (!isCorrect) return 'again';
+  return hintsUsed >= 2 ? 'hard' : 'good';
 }
 
 const STABILITY_LEARNED_DAYS = 21;

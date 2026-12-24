@@ -52,8 +52,8 @@ export default function CitaLibraryPage() {
         <div className="mt-6 text-[13px] tracking-[0.08em] text-cita-ink-3">{isReady ? 'recently reviewed' : 'loading'}</div>
         <div className="mt-2.5">
           {isReady && recent.length === 0 && (
-            <p className="py-6 font-cita-serif text-[14px] italic text-cita-ink-3">
-              No reviews yet. Begin a cita and your words will gather here.
+            <p className="py-6 text-base text-cita-ink-2">
+              No reviews yet. Words you review gather here.
             </p>
           )}
           {recent.map(w => (
@@ -62,19 +62,19 @@ export default function CitaLibraryPage() {
               href={`/cita/library/${encodeURIComponent(w.lemma)}`}
               className={
                 detailed
-                  ? 'grid grid-cols-[1.6fr_1fr_1fr_1fr] items-center gap-2 border-b border-cita-rule py-2.5 text-[14px] hover:bg-cita-paper-2'
-                  : 'grid grid-cols-[2fr_1fr] items-center gap-2 border-b border-cita-rule py-2.5 text-[14px] hover:bg-cita-paper-2'
+                  ? 'grid grid-cols-[1.6fr_1fr_1fr_1fr] items-center min-h-12 gap-2 border-b border-cita-rule py-3 text-[15px] hover:bg-cita-paper-2'
+                  : 'grid grid-cols-[2fr_1fr] items-center min-h-12 gap-2 border-b border-cita-rule py-3 text-[15px] hover:bg-cita-paper-2'
               }
             >
               <span>
-                <span className="font-cita-serif" lang="es">
+                <span className="font-cita-serif text-[19px]" lang="es">
                   {w.lemma}
                 </span>{' '}
-                <span className="font-cita-serif text-[13px] italic text-cita-ink-3">{w.gloss}</span>
+                <span className="text-[15px] text-cita-ink-2">{w.gloss}</span>
               </span>
               {detailed && <Dots filled={strengthDots(w.stability)} />}
-              <span className="font-cita-serif text-[13px] italic text-cita-ink-3">{dueLabel(w.nextDue)}</span>
-              {detailed && <span className="text-right text-[13px] text-cita-ink-3">{agoLabel(w.lastReviewedAt)}</span>}
+              <span className="text-sm text-cita-ink-3">{dueLabel(w.nextDue)}</span>
+              {detailed && <span className="text-right text-sm text-cita-ink-3">{agoLabel(w.lastReviewedAt)}</span>}
             </Link>
           ))}
         </div>

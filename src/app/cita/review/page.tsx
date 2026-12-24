@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { Volume2, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageMark } from '@/components/cita/PageMark';
 import { RatingRow, ratingFromKey } from '@/components/cita/RatingRow';
@@ -10,18 +11,18 @@ import { usePreferences } from '@/contexts/PreferencesContext';
 import { useCitas } from '@/hooks/use-citas';
 import { dropCard, putCard, recordReview, todayBonus } from '@/lib/cita/collection';
 import { evaluate, type EvaluateResult } from '@/lib/cita/evaluate';
-import { filledSentence } from '@/lib/cita/format';
-import { computeNextReview } from '@/lib/cita/fsrs';
+import { filledSentence, intervalLabel, meaningCue } from '@/lib/cita/format';
+import { computeNextReview, suggestedRating } from '@/lib/cita/fsrs';
 import { buildExtraPracticeQueue, buildQueue, buildSongQueue } from '@/lib/cita/queue';
 import { distractorsFor } from '@/lib/cita/song-cita';
-import type { CitaSettings, LastAttempt, Rating, Sentence, UserCard } from '@/lib/cita/types';
+import type { CitaSettings, LastAttempt, Rating, ReviewState, Sentence, UserCard } from '@/lib/cita/types';
 import { cn } from '@/lib/utils';
 
 type Mode = 'review' | 'extra' | 'song';
 
 export default function CitaReviewPage() {
   return (
-    <Suspense fallback={<Chrome left={0} newLeft={0} />}>
+    <Suspense fallback={<Chrome />}>
       <ReviewSession />
     </Suspense>
   );
@@ -73,7 +74,7 @@ function ReviewSession() {
       }
       const wasNew = !card.firstSeen;
       if (wasNew) setNewSeen(n => n + 1);
-      const reviewState = computeNextReview(card.reviewState, rating);
+      const reviewState = computeNextReview(card.reviewState, rating, new Date(attempt.ratedAt));
       const updated: UserCard = { ...card, reviewState, lastAttempt: attempt, firstSeen: card.firstSeen ?? attempt.ratedAt };
       const before = data.cards.find(c => c.sentenceId === card.sentenceId) ?? null;
       update(d => recordReview(d, card, reviewState, attempt));
@@ -100,19 +101,20 @@ function ReviewSession() {
     setUndo(null);
   }, [undo, update]);
 
-  if (!queue) return <Chrome left={0} newLeft={0} />;
+  if (!queue) return <Chrome />;
 
   if (!sentence || !card) {
     return <Done count={reviewed} newCount={newSeen} mode={mode} onUndo={undo ? onUndo : undefined} />;
   }
 
   return (
-    <Chrome left={queue.length} newLeft={mode === 'extra' ? 0 : queue.filter(c => !c.firstSeen).length}>
+    <Chrome left={queue.length} done={reviewed}>
       <Turn
         key={`${sentence.id}-${reviewed}`}
         sentence={sentence}
         distractors={distractorsFor(sentence, sentences)}
         firstEncounter={!card.firstSeen}
+        reviewState={mode === 'extra' ? null : card.reviewState}
         settings={data.settings}
         detailed={viewMode === 'detailed'}
         onRated={onRated}
@@ -122,21 +124,33 @@ function ReviewSession() {
   );
 }
 
-function Chrome({ left, newLeft, children }: { left: number; newLeft: number; children?: React.ReactNode }) {
+/** Close, how far along, and how many are left; the card starts near the top so the phone keyboard never covers it. */
+function Chrome({ left, done = 0, children }: { left?: number; done?: number; children?: React.ReactNode }) {
+  const total = (left ?? 0) + done;
+  const percent = total ? Math.round((done / total) * 100) : 0;
   return (
     <main className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between border-b border-cita-rule pb-3.5 text-[13px] tracking-[0.06em] text-cita-ink-3">
-        <PageMark size="sm" />
-        <span>
-          {left} left{newLeft > 0 ? ` · ${newLeft} new` : ''}
-        </span>
-        <Link href="/cita" aria-label="Close" className="text-[18px] leading-none opacity-50 hover:opacity-100">
-          ×
+      <header className="flex items-center gap-3 text-sm text-cita-ink-2">
+        <Link
+          href="/cita"
+          aria-label="Close"
+          className="-ml-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-cita-paper-2 hover:text-cita-ink"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
         </Link>
+        <div
+          className="h-1.5 flex-1 overflow-hidden rounded-full bg-cita-rule"
+          role="progressbar"
+          aria-label="Review progress"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="h-full rounded-full bg-cita-link transition-[width] duration-300" style={{ width: `${percent}%` }} />
+        </div>
+        <span className="min-w-12 text-right tabular-nums">{left !== undefined ? `${left} left` : ''}</span>
       </header>
-      <div className="flex flex-1 items-center justify-center py-8">
-        <div className="w-full max-w-[540px]">{children}</div>
-      </div>
+      <div className="mx-auto w-full max-w-[600px] flex-1 pb-6 pt-6 md:pt-14">{children}</div>
     </main>
   );
 }
@@ -165,10 +179,14 @@ function speak(text: string, lang: string) {
   window.speechSynthesis.speak(u);
 }
 
+const MAIN_BUTTON =
+  'inline-flex min-h-12 items-center justify-center rounded-xl bg-cita-accent text-base font-semibold text-cita-on-accent transition-opacity hover:opacity-90 disabled:opacity-40';
+
 function Turn({
   sentence,
   distractors,
   firstEncounter,
+  reviewState,
   settings,
   detailed,
   onRated,
@@ -177,6 +195,8 @@ function Turn({
   sentence: Sentence;
   distractors: string[];
   firstEncounter: boolean;
+  /** The card's schedule, to show when it comes back; null in practice, which saves nothing. */
+  reviewState: ReviewState | null;
   settings: CitaSettings;
   detailed: boolean;
   onRated: (rating: Rating, attempt: LastAttempt) => void;
@@ -186,9 +206,12 @@ function Turn({
   const [value, setValue] = useState('');
   const [phase, setPhase] = useState<'input' | 'reveal'>('input');
   const [result, setResult] = useState<EvaluateResult | null>(null);
+  /** When the answer was checked. Ratings count from here, so the times on the buttons are the ones saved. */
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+  const cue = meaningCue(sentence);
 
   const playAudio = useCallback(() => speak(filledSentence(sentence), speechLangFor(sentence)), [sentence]);
 
@@ -196,6 +219,7 @@ function Turn({
     (answer: string) => {
       setValue(answer);
       setResult(evaluate(answer, sentence, { strictness: settings.inputStrictness }));
+      setCheckedAt(new Date());
       setPhase('reveal');
       if (settings.audioMode === 'auto') speak(filledSentence(sentence), speechLangFor(sentence));
     },
@@ -217,24 +241,33 @@ function Turn({
 
   const rate = useCallback(
     (rating: Rating) => {
-      if (!result) return;
+      if (!result || !checkedAt) return;
       onRated(rating, {
         rating,
-        isCorrect: result.isCorrect,
+        // "I was right" turns a miss into a pass.
+        isCorrect: rating !== 'again',
         userAnswer: value,
         category: result.category,
-        ratedAt: new Date().toISOString(),
+        ratedAt: checkedAt.toISOString(),
       });
     },
-    [onRated, result, value],
+    [onRated, result, checkedAt, value],
   );
 
-  // Keyboard: Enter checks (in the card); 1–4 rate after the reveal. No letter
-  // shortcuts while typing, since any letter can start an answer (hay, oír).
+  const whenBack = (rating: Rating): string | null => {
+    if (!reviewState || !checkedAt || rating === 'again') return null;
+    return intervalLabel(computeNextReview(reviewState, rating, checkedAt).due, checkedAt.getTime());
+  };
+
+  // Keyboard: Enter checks (in the card), then takes the main button; 1–3 rate
+  // after the reveal. No letter shortcuts while typing, since any letter can
+  // start an answer (hay, oír).
   useEffect(() => {
     if (phase !== 'reveal' || !result) return;
     function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey || !result) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !result) return;
+      // Enter on a focused button or link presses that one.
+      if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button, a')) return;
       const r = ratingFromKey(e.key, result.isCorrect, hintsUsed);
       if (r) {
         e.preventDefault();
@@ -250,8 +283,22 @@ function Turn({
     [sentence.answer, distractors],
   );
 
+  const answered = value.trim().length > 0;
+
   return (
-    <div className="flex min-h-[420px] flex-col">
+    <div>
+      {/* One line of the same height in both phases, so the sentence doesn't jump. */}
+      <p className="mb-3 min-h-7 text-base font-semibold" aria-live="polite">
+        {phase === 'reveal' && result ? (
+          <span className={result.isCorrect ? 'text-cita-success' : answered ? 'text-cita-error' : 'text-cita-ink-2'}>
+            {result.isCorrect ? 'Correct' : answered ? 'Not quite' : 'Here it is'}
+            <span className="sr-only">. The answer is {sentence.answer}.</span>
+          </span>
+        ) : (
+          <span className="text-cita-ink-2">{firstEncounter ? 'New word' : 'Type the missing word'}</span>
+        )}
+      </p>
+
       <SentenceCard
         ref={cardRef}
         sentence={sentence}
@@ -260,127 +307,113 @@ function Turn({
         value={value}
         onChange={setValue}
         onSubmit={() => check(value)}
-        onPlayAudio={playAudio}
-      />
+      >
+        {cue && (
+          <p className="mt-3 text-lg leading-snug text-cita-ink-2">
+            Means: <span className="text-cita-ink">{cue}</span>
+          </p>
+        )}
+        {showTranslation && sentence.translation && (
+          <p className="mt-2 text-base leading-relaxed text-cita-ink-2">{sentence.translation}</p>
+        )}
+      </SentenceCard>
 
-      {phase === 'input' && firstEncounter && (
-        <div className="mt-3 flex items-center gap-2">
-          <span className="inline-block h-px w-6 bg-cita-rule-2" aria-hidden="true" />
-          <span className="rounded-full border border-cita-rule-2 px-2 py-0.5 text-[13px] uppercase tracking-[0.12em] text-cita-ink-2">
-            new
-          </span>
-          <span className="font-cita-serif text-[13px] italic tracking-[0.04em] text-cita-ink-2">first time you&apos;ve seen this word</span>
-        </div>
-      )}
-
-      {(showTranslation || phase === 'reveal') && (
-        <div className="mt-4 font-cita-serif text-[14px] italic leading-relaxed text-cita-ink-3">
-          {sentence.translation ? (
-            <>
-              <span className="mr-1.5 not-italic tracking-[0.08em]">translation</span>
-              {sentence.translation}
-            </>
-          ) : (
-            // Song lines analyzed before saving have a translation; others fall back to the word's meaning.
-            <>
-              <span className="mr-1.5 not-italic tracking-[0.08em]">meaning</span>
-              {sentence.gloss}
-            </>
-          )}
-        </div>
-      )}
-
-      {showOptions && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[13px] tracking-[0.08em] text-cita-ink-3">options</span>
-          {choices.map(opt => {
-            const isAnswer = opt === sentence.answer;
-            const picked = phase === 'reveal' && opt === value;
-            const cls = cn(
-              'rounded-md border px-3.5 py-1.5 font-cita-serif text-[15px] transition-colors',
-              phase === 'input' && 'border-cita-rule hover:border-cita-rule-2',
-              phase === 'reveal' && isAnswer && 'border-cita-success-border bg-cita-success-bg text-cita-success',
-              phase === 'reveal' && !isAnswer && picked && 'border-cita-error-border bg-cita-error-bg text-cita-error line-through',
-              phase === 'reveal' && !isAnswer && !picked && 'border-cita-rule text-cita-ink-3 opacity-60',
-            );
-            return phase === 'input' ? (
-              <button key={opt} type="button" lang="es" className={cls} onClick={() => check(opt)}>
-                {opt}
-              </button>
-            ) : (
-              <span key={opt} lang="es" className={cls}>
-                {isAnswer && <span aria-hidden="true" className="mr-1">✓</span>}
-                {opt}
-              </span>
-            );
-          })}
+      {phase === 'input' && showOptions && (
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          {choices.map(opt => (
+            <button
+              key={opt}
+              type="button"
+              lang="es"
+              className="min-h-12 rounded-xl border border-cita-rule-2 px-3 font-cita-serif text-[19px] text-cita-ink transition-colors hover:bg-cita-paper-2"
+              onClick={() => check(opt)}
+            >
+              {opt}
+            </button>
+          ))}
         </div>
       )}
 
       {phase === 'input' && (
         <>
-          <div className="mt-4 flex gap-2">
-            {!showTranslation && <Hint onClick={translate}>Translate</Hint>}
-            {!showOptions && distractors.length > 0 && <Hint onClick={options}>Show options</Hint>}
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              onClick={() => check('')}
+              className="min-h-12 flex-1 rounded-xl border border-cita-rule-2 text-base text-cita-ink transition-colors hover:bg-cita-paper-2"
+            >
+              I don&apos;t know
+            </button>
+            <button type="button" onClick={() => check(value)} disabled={!answered} className={cn(MAIN_BUTTON, 'flex-1')}>
+              Check
+            </button>
           </div>
-          <div className="mt-auto flex items-center justify-between pt-6 text-[13px] tracking-[0.06em] text-cita-ink-3">
-            {onUndo ? (
-              <button type="button" onClick={onUndo} className="hover:text-cita-ink">
-                undo last rating
-              </button>
-            ) : (
-              <span />
+          <div className="mt-2 flex flex-wrap items-center gap-x-6">
+            {!showTranslation && sentence.translation && <TextButton onClick={translate}>Translate the line</TextButton>}
+            {!showOptions && distractors.length > 0 && <TextButton onClick={options}>Show choices</TextButton>}
+            {onUndo && (
+              <span className="ml-auto">
+                <TextButton onClick={onUndo}>Undo last</TextButton>
+              </span>
             )}
-            <span>type the missing word</span>
-            <span className="w-[92px]" />
           </div>
         </>
       )}
 
       {phase === 'reveal' && result && (
         <>
-          {result.shortNote && (
-            <div
-              className={cn(
-                'mt-3 self-start font-cita-serif text-[13px] italic leading-snug',
-                result.isCorrect
-                  ? 'rounded-md border border-cita-info-border bg-cita-info-bg px-2 py-1 text-cita-info'
-                  : 'text-cita-error',
+          {result.shortNote && <p className="mt-3 text-base text-cita-info">{result.shortNote}</p>}
+          <div className="mt-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {sentence.gloss && (
+                <p className="text-lg leading-snug text-cita-ink">
+                  <span className="font-cita-serif text-xl" lang="es">
+                    {sentence.lemma}
+                  </span>{' '}
+                  · {sentence.gloss}
+                  {detailed && sentence.pos && <span className="text-sm text-cita-ink-3"> · {sentence.pos}</span>}
+                </p>
               )}
+              {sentence.translation && (
+                <p className="mt-2 text-base leading-relaxed text-cita-ink-2">{sentence.translation}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={playAudio}
+              aria-label="Listen to the line"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cita-rule-2 text-cita-ink transition-colors hover:bg-cita-paper-2"
             >
-              {result.shortNote}
-            </div>
-          )}
-          {detailed && sentence.pos && (
-            <div className="mt-3 text-[13px] tracking-[0.08em] text-cita-ink-3">
-              <span className="font-cita-serif italic" lang="es">
-                {sentence.lemma}
-              </span>{' '}
-              · {sentence.gloss} · {sentence.pos}
-            </div>
-          )}
+              <Volume2 className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
           {sentence.source.kind === 'song' && (
-            <div className="mt-2 font-cita-serif text-[13px] italic text-cita-ink-3">
-              from {sentence.source.title}
-              {sentence.source.artist ? ` · ${sentence.source.artist}` : ''}
+            <p className="mt-2 text-sm text-cita-ink-3">
+              From {sentence.source.title}
+              {sentence.source.artist ? ` by ${sentence.source.artist}` : ''}
               {sentence.source.slug && (
                 <>
                   {' · '}
                   <Link
                     href={`/?song=${encodeURIComponent(sentence.source.slug)}&line=${sentence.source.lineIndex}`}
-                    className="not-italic underline-offset-4 hover:text-cita-ink hover:underline"
+                    className="underline underline-offset-4 hover:text-cita-ink"
                   >
-                    see it in the song
+                    See it in the song
                   </Link>
                 </>
               )}
+            </p>
+          )}
+          <RatingRow className="mt-7" isCorrect={result.isCorrect} hintsUsed={hintsUsed} whenBack={whenBack} onRate={rate} />
+          {!result.isCorrect && answered && (
+            <div className="mt-1 text-center">
+              <TextButton onClick={() => rate(suggestedRating(true, hintsUsed))}>My answer was right</TextButton>
             </div>
           )}
-          <RatingRow className="mt-8" isCorrect={result.isCorrect} hintsUsed={hintsUsed} onRate={rate} />
           {detailed && (
-            <div className="mt-3 hidden text-center text-[13px] tracking-[0.06em] text-cita-ink-3 md:block">
-              <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> rate
-            </div>
+            <p className="mt-3 hidden text-center text-[13px] text-cita-ink-3 md:block">
+              <kbd>Enter</kbd> next{result.isCorrect && hintsUsed < 2 && <> · <kbd>1</kbd>–<kbd>{hintsUsed ? 2 : 3}</kbd> rate</>}
+            </p>
           )}
         </>
       )}
@@ -388,12 +421,12 @@ function Turn({
   );
 }
 
-function Hint({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+function TextButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="rounded-md border border-cita-rule px-2.5 py-1 text-[13px] tracking-[0.02em] text-cita-ink-2 hover:border-cita-rule-2"
+      className="min-h-11 text-[15px] text-cita-ink-2 underline decoration-cita-rule-2 underline-offset-4 hover:text-cita-ink"
     >
       {children}
     </button>
@@ -403,12 +436,12 @@ function Hint({ children, onClick }: { children: React.ReactNode; onClick: () =>
 function Done({ count, newCount, mode, onUndo }: { count: number; newCount: number; mode: Mode; onUndo?: () => void }) {
   const sub =
     mode === 'extra'
-      ? "practice doesn't count toward scheduling"
+      ? "Practice doesn't change when words come back."
       : count === 0
-        ? 'nothing due right now'
+        ? 'Nothing to review right now.'
         : newCount > 0
-          ? `${count} reviewed · ${newCount} new word${newCount === 1 ? '' : 's'} today`
-          : `${count} today · see you tomorrow`;
+          ? `${count} reviewed, ${newCount} new. See you tomorrow.`
+          : `${count} reviewed. See you tomorrow.`;
   return (
     <main className="flex flex-1 flex-col">
       <header className="pb-3.5">
@@ -418,15 +451,15 @@ function Done({ count, newCount, mode, onUndo }: { count: number; newCount: numb
         <div className="font-cita-serif text-[28px] italic leading-tight" lang="es">
           {mode === 'extra' ? 'cita extra cumplida' : count === 0 ? 'hasta tu próxima cita' : 'cita cumplida'}
         </div>
-        <div className="mt-4 text-[14px] tracking-[0.04em] text-cita-ink-3">{sub}</div>
-        <div className="mt-10 flex gap-6 text-[13px] tracking-[0.04em] text-cita-ink-3">
+        <div className="mt-4 text-base text-cita-ink-2">{sub}</div>
+        <div className="mt-8 flex flex-col items-center gap-2">
           {onUndo && (
-            <button type="button" onClick={onUndo} className="underline-offset-4 hover:text-cita-ink hover:underline">
-              undo last rating
+            <button type="button" onClick={onUndo} className="order-last min-h-11 px-3 text-sm text-cita-ink-2 underline-offset-4 hover:text-cita-ink hover:underline">
+              Undo last answer
             </button>
           )}
-          <Link href="/cita" className="underline-offset-4 hover:text-cita-ink hover:underline">
-            home
+          <Link href="/cita" className={cn(MAIN_BUTTON, 'px-8')}>
+            Done
           </Link>
         </div>
       </div>

@@ -133,10 +133,10 @@ function seededOrder(seed: string) {
 }
 
 /**
- * Three wrong options for Show options. Starter sentences carry their own;
+ * Three wrong options for Show choices. Starter sentences carry their own;
  * song citas borrow single words of the same kind and similar length from the
  * other sentences, the same three every time. Phrases and thin pools get none,
- * and the review simply doesn't offer Show options.
+ * and the review simply doesn't offer Show choices.
  */
 export function distractorsFor(sentence: Sentence, pool: Sentence[]): string[] {
   if (sentence.distractors.length) return sentence.distractors;

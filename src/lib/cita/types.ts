@@ -40,7 +40,7 @@ export interface Sentence {
   gloss: string;
   /** Part of speech, e.g. "verb · -ar", "noun · m.". */
   pos?: string;
-  /** Three plausible wrong options for the Show options hint. */
+  /** Three plausible wrong options for the Show choices hint. */
   distractors: string[];
   /** Starter sentences: 1 = most common word. Song citas leave it out. */
   frequencyRank?: number;

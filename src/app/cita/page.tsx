@@ -54,20 +54,20 @@ export default function CitaHomePage() {
         ) : queue.length > 0 ? (
           <>
             <div className="mt-6 font-cita-serif text-[88px] leading-none">{queue.length}</div>
-            <div className="mt-2 text-[13px] tracking-[0.04em] text-cita-ink-2">
-              citas due{newCount > 0 ? ` · ${newCount} new` : ''}
+            <div className="mt-3 text-base text-cita-ink-2">
+              {queue.length === 1 ? 'card' : 'cards'} to review{newCount > 0 ? `, ${newCount} new` : ''}
             </div>
             {!hasStarted(data) && (
-              <p className="mt-5 max-w-[340px] text-[14px] leading-relaxed text-cita-ink-2">
+              <p className="mt-5 max-w-[340px] text-base leading-relaxed text-cita-ink-2">
                 Palabra cita is your Spanish flashcards: a sentence with one word missing, and you type the word. Words
                 you save from songs show up here too.
               </p>
             )}
             <Link
               href="/cita/review"
-              className="mt-8 inline-block rounded-xl bg-cita-accent px-8 py-3 text-[15px] font-semibold text-cita-on-accent hover:opacity-90"
+              className="mt-8 inline-flex min-h-12 items-center rounded-xl bg-cita-accent px-9 text-base font-semibold text-cita-on-accent hover:opacity-90"
             >
-              Begin
+              Start review
             </Link>
             {!allMet && <BonusButton onClick={addMore} />}
           </>
@@ -76,37 +76,33 @@ export default function CitaHomePage() {
             <div className="mt-7 font-cita-serif text-[26px] italic leading-tight" lang="es">
               hasta tu próxima cita
             </div>
-            <div className="mt-3 text-[13px] tracking-[0.04em] text-cita-ink-2">
-              {nextDue ? `next review ${nextDue}` : 'next review soon'}
+            <div className="mt-3 text-base text-cita-ink-2">
+              {nextDue ? `Next review ${nextDue}` : 'Next review soon'}
             </div>
             {data.cards.some(c => c.firstSeen) && (
               <>
                 <Link
                   href="/cita/review?extra=1"
-                  className="mt-9 inline-block rounded-md border border-cita-rule px-6 py-2 font-cita-serif text-[14px] italic text-cita-ink-2 hover:border-cita-rule-2 hover:text-cita-ink"
-                  lang="es"
+                  className="mt-9 inline-flex min-h-11 items-center rounded-xl border border-cita-rule-2 px-6 text-[15px] font-semibold text-cita-ink hover:bg-cita-paper-2"
                 >
-                  una cita más
+                  Practice 5 cards
                 </Link>
-                <div className="mt-3 text-[13px] tracking-[0.04em] text-cita-ink-3">optional · won&apos;t affect scheduling</div>
+                <div className="mt-2 text-sm text-cita-ink-3">Extra practice, won&apos;t change your schedule</div>
               </>
             )}
             {!allMet && (
-              <>
-                <BonusButton onClick={addMore} />
-                <div className="mt-1 text-[13px] tracking-[0.04em] text-cita-ink-3">introduce 5 new words today</div>
-              </>
+              <BonusButton onClick={addMore} />
             )}
           </>
         )}
       </div>
 
-      <footer className="mt-12 text-[13px] tracking-[0.04em] text-cita-ink-3">
+      <footer className="mt-12 text-sm text-cita-ink-3">
         <span>
           {isReady && stats.total > 0
             ? allMet
-              ? `all ${stats.total} words encountered`
-              : `${stats.met} of ${stats.total} encountered${stats.today ? ` · +${stats.today} today` : ''}`
+              ? `You have met all ${stats.total} words`
+              : `${stats.met} of ${stats.total} words met${stats.today ? `, ${stats.today} today` : ''}`
             : ''}
         </span>
       </footer>
@@ -119,10 +115,9 @@ function BonusButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="mt-6 font-cita-serif text-[13px] italic text-cita-ink-3 underline-offset-4 hover:text-cita-ink hover:underline"
-      lang="es"
+      className="mt-4 min-h-11 px-3 text-[15px] text-cita-ink-2 underline-offset-4 hover:text-cita-ink hover:underline"
     >
-      cinco palabras más
+      Add 5 new words today
     </button>
   );
 }
