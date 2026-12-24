@@ -7,7 +7,7 @@ import { usePreferences } from '@/contexts/PreferencesContext';
 import { useCitas } from '@/hooks/use-citas';
 import { agoLabel, dueLabel, filledSentence } from '@/lib/cita/format';
 import { strengthDots } from '@/lib/cita/fsrs';
-import { aggregatesFromCards, lemmaKey, recallRate } from '@/lib/cita/word-stats';
+import { activeCards, aggregatesFromCards, lemmaKey, recallRate, wordId } from '@/lib/cita/word-stats';
 import { cn } from '@/lib/utils';
 
 /** A word's biography: what it means, how it's going, and every sentence it lives in. */
@@ -22,6 +22,8 @@ export default function CitaWordPage() {
     () => aggregatesFromCards(data.cards, sentences).find(a => lemmaKey(a.lemma) === key),
     [data.cards, sentences, key],
   );
+  // Only the sentence reviewed last holds the word's due date.
+  const active = useMemo(() => activeCards(data.cards, sentences), [data.cards, sentences]);
   const rows = useMemo(() => {
     const cards = new Map(data.cards.map(c => [c.sentenceId, c]));
     return sentences
@@ -76,7 +78,7 @@ export default function CitaWordPage() {
                   <div className="mt-1 text-sm text-cita-ink-3">
                     {s.source.kind === 'song' ? `from ${s.source.title} · ` : ''}
                     {c?.lastAttempt
-                      ? `${c.lastAttempt.rating === 'again' ? 'forgot' : c.lastAttempt.rating} · ${agoLabel(c.lastAttempt.ratedAt)} · ${dueLabel(c.reviewState.due)}`
+                      ? `${c.lastAttempt.rating === 'again' ? 'forgot' : c.lastAttempt.rating} · ${agoLabel(c.lastAttempt.ratedAt)}${active.get(wordId(s)) === c ? ` · ${dueLabel(c.reviewState.due)}` : ''}`
                       : 'not met yet'}
                   </div>
                 </div>

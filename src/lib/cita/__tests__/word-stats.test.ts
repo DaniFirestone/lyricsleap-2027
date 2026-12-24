@@ -16,7 +16,7 @@ describe('aggregatesFromCards', () => {
       lemma: 'querer',
       reviewsTotal: 6,
       reviewsCorrect: 5,
-      stability: 5,
+      stability: 2,
       sentenceCount: 2,
       firstSeen: '2026-12-10T00:00:00.000Z',
       lastReviewedAt: '2026-12-12T00:00:00.000Z',
@@ -24,6 +24,15 @@ describe('aggregatesFromCards', () => {
       state: 'learning',
     });
     expect(recallRate(agg)).toBe(83);
+  });
+
+  it('does not count reviews twice when a sentence took over the schedule', () => {
+    const sentences = [starter('w1', 'querer', 50), starter('w2', 'querer', 50)];
+    const cards = [
+      seen('w1', '2026-12-10T00:00:00.000Z', '2026-12-05T00:00:00.000Z', { reps: 4, lapses: 1 }),
+      seen('w2', '2026-12-20T00:00:00.000Z', '2026-12-12T00:00:00.000Z', { reps: 5, lapses: 1 }),
+    ];
+    expect(aggregatesFromCards(cards, sentences, now)[0]).toMatchObject({ reviewsTotal: 5, reviewsCorrect: 4, nextDue: '2026-12-20T00:00:00.000Z' });
   });
 
   it('skips unseen cards and unknown sentences', () => {

@@ -6,13 +6,14 @@ import { Volume2, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageMark } from '@/components/cita/PageMark';
 import { RatingRow, ratingFromKey } from '@/components/cita/RatingRow';
+import { StepMark } from '@/components/cita/StepMark';
 import { SentenceCard, type SentenceCardHandle } from '@/components/cita/SentenceCard';
 import { usePreferences } from '@/contexts/PreferencesContext';
 import { useCitas } from '@/hooks/use-citas';
 import { dropCard, putCard, recordReview, todayBonus } from '@/lib/cita/collection';
 import { evaluate, type EvaluateResult } from '@/lib/cita/evaluate';
 import { filledSentence, intervalLabel, meaningCue } from '@/lib/cita/format';
-import { computeNextReview, suggestedRating } from '@/lib/cita/fsrs';
+import { computeNextReview, suggestedRating, wordStep, type WordStep } from '@/lib/cita/fsrs';
 import { buildExtraPracticeQueue, buildQueue, buildSongQueue } from '@/lib/cita/queue';
 import { distractorsFor } from '@/lib/cita/song-cita';
 import type { CitaSettings, LastAttempt, Rating, ReviewState, Sentence, UserCard } from '@/lib/cita/types';
@@ -113,7 +114,7 @@ function ReviewSession() {
         key={`${sentence.id}-${reviewed}`}
         sentence={sentence}
         distractors={distractorsFor(sentence, sentences)}
-        firstEncounter={!card.firstSeen}
+        step={wordStep(card.reviewState)}
         reviewState={mode === 'extra' ? null : card.reviewState}
         settings={data.settings}
         detailed={viewMode === 'detailed'}
@@ -185,7 +186,7 @@ const MAIN_BUTTON =
 function Turn({
   sentence,
   distractors,
-  firstEncounter,
+  step,
   reviewState,
   settings,
   detailed,
@@ -194,7 +195,8 @@ function Turn({
 }: {
   sentence: Sentence;
   distractors: string[];
-  firstEncounter: boolean;
+  /** How hard to ask: new shows choices, strong hides the meaning. */
+  step: WordStep;
   /** The card's schedule, to show when it comes back; null in practice, which saves nothing. */
   reviewState: ReviewState | null;
   settings: CitaSettings;
@@ -210,8 +212,10 @@ function Turn({
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [showTranslation, setShowTranslation] = useState(false);
-  const [showOptions, setShowOptions] = useState(false);
+  const choicesFirst = step === 'new' && distractors.length > 0;
+  const [showOptions, setShowOptions] = useState(choicesFirst);
   const cue = meaningCue(sentence);
+  const [showCue, setShowCue] = useState(step !== 'strong');
 
   const playAudio = useCallback(() => speak(filledSentence(sentence), speechLangFor(sentence)), [sentence]);
 
@@ -232,7 +236,18 @@ function Turn({
     setHintsUsed(n => Math.max(n, 1));
     cardRef.current?.focus();
   }, []);
+  const meaning = useCallback(() => {
+    setShowCue(true);
+    setHintsUsed(n => Math.max(n, 1));
+    cardRef.current?.focus();
+  }, []);
+  // Picking a choice on a new word counts as recognizing it, like one hint.
+  const pick = (answer: string) => {
+    if (choicesFirst) setHintsUsed(n => Math.max(n, 1));
+    check(answer);
+  };
   const options = useCallback(() => {
+    setShowCue(true);
     setShowTranslation(true);
     setShowOptions(true);
     setHintsUsed(2);
@@ -288,16 +303,19 @@ function Turn({
   return (
     <div>
       {/* One line of the same height in both phases, so the sentence doesn't jump. */}
-      <p className="mb-3 min-h-7 text-base font-semibold" aria-live="polite">
-        {phase === 'reveal' && result ? (
-          <span className={result.isCorrect ? 'text-cita-success' : answered ? 'text-cita-error' : 'text-cita-ink-2'}>
-            {result.isCorrect ? 'Correct' : answered ? 'Not quite' : 'Here it is'}
-            <span className="sr-only">. The answer is {sentence.answer}.</span>
-          </span>
-        ) : (
-          <span className="text-cita-ink-2">{firstEncounter ? 'New word' : 'Type the missing word'}</span>
-        )}
-      </p>
+      <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
+        <p className="text-base font-semibold" aria-live="polite">
+          {phase === 'reveal' && result ? (
+            <span className={result.isCorrect ? 'text-cita-success' : answered ? 'text-cita-error' : 'text-cita-ink-2'}>
+              {result.isCorrect ? 'Correct' : answered ? 'Not quite' : 'Here it is'}
+              <span className="sr-only">. The answer is {sentence.answer}.</span>
+            </span>
+          ) : (
+            <span className="text-cita-ink-2">{choicesFirst ? 'Pick the missing word' : 'Type the missing word'}</span>
+          )}
+        </p>
+        <StepMark step={step} />
+      </div>
 
       <SentenceCard
         ref={cardRef}
@@ -307,8 +325,9 @@ function Turn({
         value={value}
         onChange={setValue}
         onSubmit={() => check(value)}
+        choicesFirst={choicesFirst}
       >
-        {cue && (
+        {cue && showCue && (
           <p className="mt-3 text-lg leading-snug text-cita-ink-2">
             Means: <span className="text-cita-ink">{cue}</span>
           </p>
@@ -326,7 +345,7 @@ function Turn({
               type="button"
               lang="es"
               className="min-h-12 rounded-xl border border-cita-rule-2 px-3 font-cita-serif text-[19px] text-cita-ink transition-colors hover:bg-cita-paper-2"
-              onClick={() => check(opt)}
+              onClick={() => pick(opt)}
             >
               {opt}
             </button>
@@ -344,12 +363,15 @@ function Turn({
             >
               I don&apos;t know
             </button>
-            <button type="button" onClick={() => check(value)} disabled={!answered} className={cn(MAIN_BUTTON, 'flex-1')}>
-              Check
-            </button>
+            {(!choicesFirst || answered) && (
+              <button type="button" onClick={() => check(value)} disabled={!answered} className={cn(MAIN_BUTTON, 'flex-1')}>
+                Check
+              </button>
+            )}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-6">
-            {!showTranslation && sentence.translation && <TextButton onClick={translate}>Translate the line</TextButton>}
+            {cue && !showCue && <TextButton onClick={meaning}>Show the meaning</TextButton>}
+            {!showTranslation && (showCue || !cue) && sentence.translation && <TextButton onClick={translate}>Translate the line</TextButton>}
             {!showOptions && distractors.length > 0 && <TextButton onClick={options}>Show choices</TextButton>}
             {onUndo && (
               <span className="ml-auto">
