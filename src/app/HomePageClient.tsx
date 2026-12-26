@@ -135,7 +135,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
   const handleViewModeChange = useCallback((mode: ViewMode) => {
     if (mode === viewMode) return;
     setViewMode(mode);
-    analytics.featureUsed('view_mode_change', { mode });
+    analytics.featureUsed('view_mode_change');
   }, [viewMode, setViewMode]);
 
   // Refs for rate limiting and debounce
@@ -205,7 +205,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
         title: `Imported ${imported.length} flashcards`,
         description: 'Added to your deck. Duplicates were skipped.',
       });
-      analytics.featureUsed('import_deck_link', { count: imported.length });
+      analytics.featureUsed('import_deck_link');
     }
 
     if (sharedContent) {
@@ -323,14 +323,6 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
           setCachedAnalysis(line.text, language, analysis.translation, analysis.explanation, analysis.wordDetails);
           recordFastFillDetails(analysis.wordDetails);
         },
-        onDone: ({ analyzed, failed }) => {
-          analytics.featureUsed('song_analysis_done', {
-            song_title: finalTitle,
-            analyzed_lines: analyzed,
-            failed_lines: failed,
-            duration_ms: Date.now() - analysisStarted,
-          });
-        },
       }).start();
     }
 
@@ -367,13 +359,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
 
 
     if (text.trim() && !restored) {
-      const contentType = finalTitle && finalArtist ? 'sample' : (title ? 'upload' : 'paste');
-      analytics.songLoaded(
-        finalTitle || 'Unknown',
-        finalArtist || 'Unknown',
-        language,
-        contentType
-      );
+      analytics.songOpened(slug ?? getSampleSongSlugByLyrics(text) ?? undefined, language);
     }
   };
 
@@ -507,13 +493,13 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
     setActiveDeepDiveWord(null);
     setDeepDiveData(null);
 
-    analytics.featureUsed('line_click', { song_title: contentTitle, line_index: index });
+    analytics.featureUsed('line_click');
     fetchInsightsForLine(index);
 
     prefetchTimerRef.current = setTimeout(() => {
         prefetchAdjacentLines(index);
     }, 600);
-  }, [selectedWord, selectedLineIndex, contentTitle, fetchInsightsForLine, prefetchAdjacentLines, markUserActive]);
+  }, [selectedWord, selectedLineIndex, fetchInsightsForLine, prefetchAdjacentLines, markUserActive]);
   
   const handleWordSelect = useCallback((lineIndex: number, word: string, wordIndex: number) => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
@@ -639,9 +625,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       return;
     }
 
-    analytics.printAction('lyrics', contentTitle, {
-      language: currentLanguage
-    });
+    analytics.featureUsed('print');
 
     const showBlocked = () => toast({ title: "Couldn't open the print page", description: "Your browser blocked the new tab. Allow pop-ups for this site, then press Print again.", variant: "destructive" });
 
@@ -691,7 +675,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
   const handleToggleInlineTranslations = async (show: boolean) => {
     setShowInlineTranslations(show);
     if (show && !fullTranslationFetched) {
-      analytics.featureUsed('toggle_inline_translations', { song_title: contentTitle, state: 'on' });
+      analytics.featureUsed('toggle_inline_translations');
       setIsLoadingFullTranslation(true);
       setShowTranslationSpinner(true);
       setFullTranslationFetched(true);
@@ -711,7 +695,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
   const handleToggleMultilingualMode = async (enable: boolean) => {
     setUseMultilingualMode(enable);
     if (enable && (!fullTranslationLines || !lineLanguages)) {
-      analytics.featureUsed('multilingual_translation', { song_title: contentTitle });
+      analytics.featureUsed('multilingual_translation');
       setIsLoadingMultilingualTranslation(true);
       setShowTranslationSpinner(true);
       const result = await getMultilingualTranslation({ lines, knownLanguages: contentLanguages });
@@ -759,8 +743,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       tooLongDescription: string;
       successTitle: string;
       successDescription: string;
-      analyticsEvent: string;
-      analyticsProps?: Record<string, unknown>;
+      analyticsEvent: 'share_deck_link' | 'share_content_link';
     },
   ) => {
     if (shareUrl.length > SHARE_URL_SOFT_CAP) {
@@ -770,7 +753,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
     try {
       await navigator.clipboard.writeText(shareUrl);
       toast({ title: opts.successTitle, description: opts.successDescription });
-      analytics.featureUsed(opts.analyticsEvent, opts.analyticsProps ?? {});
+      analytics.featureUsed(opts.analyticsEvent);
     } catch {
       toast({ title: 'Could not copy link', description: shareUrl });
     }
@@ -792,7 +775,6 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       successTitle: 'Deck link copied',
       successDescription: `Paste it anywhere to share ${flashcards.length} flashcards.`,
       analyticsEvent: 'share_deck_link',
-      analyticsProps: { count: flashcards.length },
     });
   };
 
@@ -813,7 +795,6 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
       successTitle: 'Share link copied',
       successDescription: 'Paste it anywhere — anyone who opens it loads the same content.',
       analyticsEvent: 'share_content_link',
-      analyticsProps: { is_sample: !!songSlug },
     });
   };
 

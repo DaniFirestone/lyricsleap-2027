@@ -113,6 +113,10 @@ export function LyricsLeapHeader({ onRestart, onShare }: LyricsLeapHeaderProps) 
                         Songs and text you open are sent to an AI (Claude, by Anthropic) to explain them, and a copy
                         is kept on our servers to check quality. Please don&apos;t paste anything private.
                       </p>
+                      <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                        We count visits (with Cloudflare) and how often songs and features are used, without tracking
+                        cookies and without recording who you are.
+                      </p>
                     </div>
                   </div>
 
