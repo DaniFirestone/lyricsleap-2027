@@ -7,10 +7,10 @@ import { BLANK } from '../types';
 const sentences = (rows as StarterRow[]).map(starterFromRow);
 
 describe('starter sentences', () => {
-  it('has 900 sentences for 300 words with unique ids', () => {
-    expect(sentences).toHaveLength(900);
-    expect(new Set(sentences.map(s => s.id)).size).toBe(900);
-    expect(new Set(sentences.map(s => s.lemma)).size).toBe(300);
+  it('has 1,800 sentences for 600 words with unique ids', () => {
+    expect(sentences).toHaveLength(1800);
+    expect(new Set(sentences.map(s => s.id)).size).toBe(1800);
+    expect(new Set(sentences.map(s => s.lemma)).size).toBe(600);
   });
 
   it('has exactly one blank, an answer, a translation and three distractors per sentence', () => {
@@ -31,7 +31,7 @@ describe('starter sentences', () => {
   it('gives every word its own rank and three sentences', () => {
     const byRank = new Map<number, string[]>();
     for (const s of sentences) byRank.set(s.frequencyRank!, [...(byRank.get(s.frequencyRank!) ?? []), s.lemma]);
-    expect([...byRank.keys()].sort((a, b) => a - b)).toEqual(Array.from({ length: 300 }, (_, i) => i + 1));
+    expect([...byRank.keys()].sort((a, b) => a - b)).toEqual(Array.from({ length: 600 }, (_, i) => i + 1));
     for (const lemmas of byRank.values()) {
       expect(lemmas).toHaveLength(3);
       expect(new Set(lemmas).size, lemmas.join()).toBe(1);
