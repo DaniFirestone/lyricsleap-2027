@@ -1,29 +1,22 @@
-
 "use client";
 
-import { useEffect, useCallback, useState, type MouseEvent } from 'react';
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Loader2, SearchCheck, PlusCircle, Check, X, HelpCircle, ChevronsRight, PenLine } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
-import { Card, CardContent } from "@/components/ui/card";
+import { useEffect, useRef, useState } from 'react';
+import { Check, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Skeleton } from '@/components/ui/skeleton';
 import { getLineWordDetails } from '@/app/actions';
 import type { WordDetails, ExplanationItem } from '@/types/lyricsleap';
-import { useToast } from '@/hooks/use-toast';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
-import { ScrollArea } from '../ui/scroll-area';
-import { Skeleton } from '@/components/ui/skeleton';
-
-const VocabChipSkeleton = () => (
-  <div className="flex flex-wrap gap-2 p-6">
-    {Array.from({ length: 12 }).map((_, i) => (
-      <Skeleton key={i} className="h-8 w-24 rounded-md" />
-    ))}
-  </div>
-);
 import { getWordDetailChain } from '@/lib/grammar-labels';
-import { eqIgnoreCase } from '@/lib/utils';
+import { cn, eqIgnoreCase } from '@/lib/utils';
+
+/** The lyric line a word comes from, split around it, with the line's translation when it's ready. */
+export interface TriageContext {
+  before: string;
+  match: string;
+  after: string;
+  translation: string | null;
+}
 
 interface VocabularyTriageModalProps {
   isOpen: boolean;
@@ -32,525 +25,298 @@ interface VocabularyTriageModalProps {
   vocabularyDetails: WordDetails[] | null;
   /** Slang/idiom notes from the song analysis, by lowercase term; shown instead of a translation. */
   notes?: Map<string, ExplanationItem>;
+  /** The line a word comes from, or null when it isn't in one. */
+  contextFor: (word: string) => TriageContext | null;
   onCreateFlashcards: (unknownWords: string[]) => void;
   isLoading: boolean;
   language: string;
   originalText: string;
 }
 
-type TriageStage = 'triage' | 'confirm' | 'finished' | 'details';
+const BUTTON = 'inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl px-2 text-base transition-colors';
+const OUTLINE_BUTTON = cn(BUTTON, 'border border-cita-rule-2 text-cita-ink hover:bg-cita-paper-2');
+const MAIN_BUTTON = cn(BUTTON, 'bg-cita-accent font-semibold text-cita-on-accent transition-opacity hover:opacity-90');
+const TEXT_BUTTON =
+  'min-h-11 text-[15px] text-cita-ink-2 underline decoration-cita-rule-2 underline-offset-4 hover:text-cita-ink';
 
-const WordDetailSummary = ({ word, details, note }: { word: string; details: WordDetails; note?: ExplanationItem }) => {
-  const { conjPhrase, showStandard, showRoot } = getWordDetailChain(details, word);
-  if (note) {
-    return (
-      <div className="space-y-3 text-center">
-        <h3 className="text-3xl font-bold text-primary mb-2">{word}</h3>
-        <p className="text-sm text-foreground/90 leading-relaxed">{note.explanation}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3 text-center">
-      <h3 className="text-3xl font-bold text-primary mb-2">{word}</h3>
-      {showStandard && (
-        <p className="text-sm text-muted-foreground">→ <span className="font-semibold text-foreground/70">{details.standardForm}</span></p>
-      )}
-      <p><strong>Translation:</strong> {details.translation}</p>
-      {conjPhrase && (
-        <p className="text-sm text-muted-foreground italic">{conjPhrase}</p>
-      )}
-      {showRoot && (
-        <p className="text-sm"><strong>Root:</strong> {details.rootWord}</p>
-      )}
-    </div>
-  );
-};
-
-const TriageHelpDialog = () => (
-    <AlertDialog>
-        <AlertDialogTrigger asChild>
-            <Button variant="link" size="sm" className="text-muted-foreground h-auto p-0">What is this?</Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle className="font-headline text-2xl flex items-center gap-2">
-                    <SearchCheck className="h-6 w-6 text-primary"/>
-                    How Build my deck works
-                </AlertDialogTitle>
-                <AlertDialogDescription asChild>
-                  <div className="pt-2 text-left space-y-2">
-                    Sort the song's slang first, then its key words. Anything you don't know becomes a flashcard.
-                    <ul className="list-disc list-inside space-y-1 pl-2">
-                        <li><strong className="text-foreground">Know / Don't Know:</strong> Quickly sort words. &ldquo;Don't Know&rdquo; words will be used to create flashcards.</li>
-                        <li><strong className="text-foreground">Reconfirm Later:</strong> If you're unsure, park the word here. We'll show you the definition at the end to be less disruptive.</li>
-                        <li><strong className="text-foreground">Definition Button (<HelpCircle className="inline h-4 w-4"/>):</strong> If you want to know a word's meaning immediately, click this to get a definition before you sort it.</li>
-                         <li><strong className="text-foreground">Finish & Review Now:</strong> Skips to the reconfirmation/finished step with the words you've sorted so far.</li>
-                    </ul>
-                  </div>
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogAction>Got it!</AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
-)
-
-
+/**
+ * "Build my deck": one word at a time, know it or not, on the same cream sheet
+ * and with the same buttons as a palabra cita review. The words not known
+ * become flashcards, after a last look at the list.
+ */
 export function VocabularyTriageModal({
   isOpen,
   onClose,
   vocabulary,
   vocabularyDetails,
+  notes,
+  contextFor,
   onCreateFlashcards,
-  isLoading: isLoadingVocabulary,
+  isLoading,
   language,
   originalText,
-  notes,
 }: VocabularyTriageModalProps) {
-  // Notes (slang from the song analysis) need no lookup: show the note itself.
-  const noteFor = (word: string) => notes?.get(word.toLowerCase());
-  const lookupDetails = (word: string): WordDetails | undefined =>
-    vocabularyDetails?.find(d => eqIgnoreCase(d.word, word)) ?? (noteFor(word) ? { word, translation: '' } : undefined);
-  const { toast } = useToast();
-
-  const [_knownWords, setKnownWords] = useState<Set<string>>(new Set());
-  const [unknownWords, setUnknownWords] = useState<string[]>([]);
-  const [reconfirmWords, setReconfirmWords] = useState<string[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-
-  const [stage, setStage] = useState<TriageStage>('triage');
-  const [confirmIndex, setConfirmIndex] = useState(0);
-
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
-  const [currentDetails, setCurrentDetails] = useState<WordDetails | null>(null);
-
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-
-
-  const resetTriageState = useCallback(() => {
-    setKnownWords(new Set());
-    setUnknownWords([]);
-    setReconfirmWords([]);
-    setCurrentIndex(0);
-    setStage('triage');
-    setConfirmIndex(0);
-    setCurrentDetails(null);
-    setShowCancelConfirm(false);
-  }, []);
+  /** One answer per word sorted so far, in order; undo drops the last. */
+  const [answers, setAnswers] = useState<boolean[]>([]);
+  const [finished, setFinished] = useState(false);
+  const [showMeaning, setShowMeaning] = useState(false);
+  /** Words looked up one by one, when the vocabulary list came without them. Null means the lookup failed. */
+  const [fetched, setFetched] = useState<Record<string, WordDetails | null>>({});
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      resetTriageState();
-    }
-  }, [isOpen, resetTriageState]);
-  
-  const advanceToNext = () => {
-    setCurrentDetails(null);
-    setStage('triage');
+    if (!isOpen) return;
+    setAnswers([]);
+    setFinished(false);
+    setShowMeaning(false);
+    setFetched({});
+    setConfirmLeave(false);
+  }, [isOpen]);
 
-    const nextIndex = currentIndex + 1;
-    if (vocabulary && nextIndex >= vocabulary.length) {
-      if (reconfirmWords.length > 0) {
-        setStage('confirm');
-        setConfirmIndex(0); // Start confirmation from the beginning
-        fetchDetailsForConfirmation(0);
-      } else {
-        setStage('finished');
-      }
-    }
-    setCurrentIndex(nextIndex);
-  }
+  const words = vocabulary ?? [];
+  const index = answers.length;
+  const done = finished || (words.length > 0 && index >= words.length);
+  const unknown = words.filter((_, i) => answers[i] === false);
+  const word = words[index];
 
-  const handleSelection = (e: MouseEvent<HTMLButtonElement>, selection: 'know' | 'unknown' | 'reconfirm') => {
-    e.currentTarget.blur();
-    if (!vocabulary) {
-      return;
-    }
-    const currentWord = vocabulary[currentIndex];
-    
-    if (selection === 'know') {
-        setKnownWords(prev => new Set(prev).add(currentWord));
-    } else if (selection === 'reconfirm') {
-        setReconfirmWords(prev => [...prev, currentWord]);
-    } else { // 'unknown'
-        setUnknownWords(prev => [...prev, currentWord]);
-    }
-    advanceToNext();
-  };
-  
-  const handleFetchSingleDetails = async (e: MouseEvent<HTMLButtonElement>) => {
-    e.currentTarget.blur();
-    if (!vocabulary || currentIndex >= vocabulary.length) {
-      return;
-    }
-    const currentWord = vocabulary[currentIndex];
-    setIsLoadingDetails(true);
-    setCurrentDetails(null);
-    setStage('details');
+  // The buttons that had focus are gone on the last screen, so Enter carries on from its main one.
+  useEffect(() => {
+    if (done) addRef.current?.focus();
+  }, [done]);
 
-    const prefetched = lookupDetails(currentWord);
-    if (prefetched) {
-        setCurrentDetails(prefetched);
-        setIsLoadingDetails(false);
-        return;
-    }
+  const noteFor = (w: string) => notes?.get(w.toLowerCase());
+  const detailsFor = (w: string) => vocabularyDetails?.find(d => eqIgnoreCase(d.word, w)) ?? fetched[w];
 
-    const result = await getLineWordDetails({ terms: [currentWord], language, context: originalText });
-    if ('error' in result || !result.details || !result.details[0]) {
-      toast({ title: "Details Error", description: `Could not fetch details for "${currentWord}".`, variant: "destructive" });
-      handleSelection(e, 'unknown'); // If details fail, mark as unknown and move on
-    } else {
-      setCurrentDetails(result.details[0]);
-    }
-    setIsLoadingDetails(false);
+  const answer = (known: boolean) => {
+    setAnswers(prev => [...prev, known]);
+    setShowMeaning(false);
   };
 
-  const handleDetailsDecision = (e: MouseEvent<HTMLButtonElement>, isKnown: boolean) => {
-    e.currentTarget.blur();
-    if (isKnown) {
-        handleSelection(e, 'know');
-    } else {
-        handleSelection(e, 'unknown');
-    }
-  }
-  
-  const fetchDetailsForConfirmation = (index: number) => {
-      if (index >= reconfirmWords.length) {
-          setStage('finished');
-          return;
-      }
-      setIsLoadingDetails(true);
-      setCurrentDetails(null);
-  
-      const wordToConfirm = reconfirmWords[index];
-      const prefetchedDetails = lookupDetails(wordToConfirm);
-  
-      if (prefetchedDetails) {
-          setCurrentDetails(prefetchedDetails);
-          setIsLoadingDetails(false);
-      } else {
-          // Fallback to fetching if not found
-          getLineWordDetails({ terms: [wordToConfirm], language, context: originalText }).then(result => {
-              if ('error' in result || !result.details || !result.details[0]) {
-                  toast({ title: "Details Error", description: `Could not fetch details for "${wordToConfirm}". Skipping.`, variant: "destructive" });
-                  handleConfirmationDecision(true); // Treat as known to just move on
-              } else {
-                  setCurrentDetails(result.details[0]);
-              }
-          }).finally(() => {
-              setIsLoadingDetails(false);
-          });
-      }
-  }
-
-  const handleConfirmationDecision = (isKnown: boolean) => {
-    const currentReconfirmWord = reconfirmWords[confirmIndex];
-    if (isKnown) {
-        setKnownWords(prev => new Set(prev).add(currentReconfirmWord));
-    } else {
-        setUnknownWords(prev => [...prev, currentReconfirmWord]);
-    }
-
-    const nextConfirmIndex = confirmIndex + 1;
-    if (nextConfirmIndex >= reconfirmWords.length) {
-        setStage('finished');
-    } else {
-        setConfirmIndex(nextConfirmIndex);
-        fetchDetailsForConfirmation(nextConfirmIndex);
-    }
-  }
-
-  const handleFinishEarly = () => {
-    if (reconfirmWords.length > 0) {
-        setStage('confirm');
-        setConfirmIndex(0);
-        fetchDetailsForConfirmation(0);
-    } else {
-        setStage('finished');
-    }
-  }
-
-  const handleCreateAndClose = () => {
-    onCreateFlashcards(unknownWords);
-    onClose();
+  const undo = () => {
+    setAnswers(prev => prev.slice(0, -1));
+    setShowMeaning(false);
   };
 
-  const handleAttemptClose = () => {
-    // Only show confirmation if there's progress to lose.
-    const hasProgressToLose = unknownWords.length > 0 || reconfirmWords.length > 0;
-    
-    // Also, don't show confirmation if the process is finished and no flashcards are to be made.
-    const isFinishedWithNoAction = stage === 'finished' && unknownWords.length === 0;
-
-    if (hasProgressToLose && !isFinishedWithNoAction) {
-        setShowCancelConfirm(true);
-    } else {
-        onClose();
-    }
-  }
-
-  const isTriageFinished = !isLoadingVocabulary && vocabulary && currentIndex >= vocabulary.length;
-  const isConfirmFinished = stage === 'finished';
-
-  const renderTriageView = () => {
-    if (!vocabulary) {
-      return null;
-    }
-    const currentWord = vocabulary[currentIndex];
-
-    return (
-        <div className="flex flex-col items-center justify-center h-full gap-4">
-            <Card className="w-full max-w-sm h-56 flex items-center justify-center p-4 relative bg-secondary/30">
-                <CardContent className="p-2">
-                    {noteFor(currentWord) && (
-                      <p className="text-center text-xs font-semibold text-accent mb-2">Slang or idiom from this song</p>
-                    )}
-                    <h2 className="text-5xl font-bold text-center text-primary">{currentWord}</h2>
-                </CardContent>
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                onClick={handleFetchSingleDetails} 
-                                aria-label="Show definition for current word"
-                                className="absolute top-2 right-2 h-8 w-8"
-                                >
-                                <HelpCircle className="h-5 w-5 text-muted-foreground" />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>I&apos;m not sure, show me the definition</p>
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            </Card>
-             <div className="flex flex-col justify-center gap-2 w-full max-w-sm">
-                <div className="flex justify-center gap-2">
-                    <Button variant="outline" size="lg" className="flex-1" onClick={(e) => handleSelection(e, 'unknown')}>
-                        <X className="h-6 w-6 mr-2"/> Don&apos;t Know
-                    </Button>
-                    <Button variant="default" size="lg" className="flex-1 bg-green-600 hover:bg-green-700" onClick={(e) => handleSelection(e, 'know')}>
-                        <Check className="h-6 w-6 mr-2"/> Know
-                    </Button>
-                </div>
-                 <Button variant="outline" size="sm" className="w-full h-8" onClick={(e) => handleSelection(e, 'reconfirm')}>
-                    Reconfirm later
-                </Button>
-            </div>
-        </div>
-    );
-  }
-
-  const renderDetailsView = () => {
-    if (!vocabulary) {
-      return null;
-    }
-     return (
-        <div className="flex flex-col items-center justify-center h-full gap-4">
-            <Card className="w-full max-w-sm flex flex-col p-4 bg-secondary/30">
-                <CardContent className="p-2 w-full">
-                    {isLoadingDetails ? (
-                         <div className="flex items-center justify-center min-h-[200px]">
-                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                        </div>
-                    ) : currentDetails ? (
-                      <ScrollArea className="h-full max-h-56 pr-3">
-                        <WordDetailSummary word={currentDetails.word} details={currentDetails} note={noteFor(currentDetails.word)} />
-                      </ScrollArea>
-                    ) : (
-                        <p className="text-destructive text-center">Could not load details.</p>
-                    )}
-                </CardContent>
-            </Card>
-            <div className="flex justify-center gap-2 w-full max-w-sm">
-                <Button variant="outline" size="lg" className="flex-1" onClick={(e) => handleDetailsDecision(e, false)} disabled={isLoadingDetails}>
-                    Make a flashcard
-                </Button>
-                <Button variant="default" size="lg" className="flex-1 bg-green-600 hover:bg-green-700" onClick={(e) => handleDetailsDecision(e, true)} disabled={isLoadingDetails}>
-                    Okay, I know this
-                </Button>
-            </div>
-        </div>
-    )
-  }
-
-  const renderConfirmationView = () => {
-    const currentWord = reconfirmWords[confirmIndex];
-    return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
-          <h3 className="text-lg font-semibold text-center mb-2">
-              Reconfirming ({confirmIndex + 1} of {reconfirmWords.length}):
-          </h3>
-          <Card className="w-full max-w-sm flex flex-col p-4 bg-secondary/30">
-              <CardContent className="p-0 overflow-y-auto w-full">
-                  {isLoadingDetails ? (
-                       <div className="flex items-center justify-center min-h-[150px]">
-                           <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                       </div>
-                  ) : currentDetails ? (
-                      <ScrollArea className="max-h-56 h-full pr-3">
-                        <WordDetailSummary word={currentWord} details={currentDetails} note={noteFor(currentWord)} />
-                      </ScrollArea>
-                  ) : (
-                      <p className="text-destructive text-center">Could not load details.</p>
-                  )}
-              </CardContent>
-          </Card>
-          <div className="flex justify-center gap-4 w-full max-w-sm">
-              <Button variant="outline" size="lg" className="flex-1" onClick={() => handleConfirmationDecision(false)} disabled={isLoadingDetails}>
-                  Make a flashcard
-              </Button>
-              <Button variant="default" size="lg" className="flex-1 bg-green-600 hover:bg-green-700" onClick={() => handleConfirmationDecision(true)} disabled={isLoadingDetails}>
-                  Yep, I knew it!
-              </Button>
-          </div>
-      </div>
-    );
-  }
-
-  const renderContent = () => {
-    if (isLoadingVocabulary) {
-      return <VocabChipSkeleton />;
-    }
-    
-    if (isConfirmFinished) {
-        if (unknownWords.length === 0) {
-            return (
-                <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-                    <Check className="h-16 w-16 text-green-500 mb-4" />
-                    <h3 className="text-2xl font-bold font-headline">Amazing!</h3>
-                    <p className="text-muted-foreground mt-2">You know all the words. There are no new flashcards to create.</p>
-                </div>
-            );
-        }
-        return (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-                <Check className="h-16 w-16 text-green-500 mb-4" />
-                <h3 className="text-2xl font-bold font-headline">All Done!</h3>
-                <p className="text-muted-foreground mt-2">Ready to create flashcards for the <span className="font-bold text-primary">{unknownWords.length}</span> words you need to study?</p>
-            </div>
-        );
-    }
-    
-    if (!vocabulary || vocabulary.length === 0) {
-      return (
-        <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-          <p className="text-muted-foreground">No vocabulary words were extracted.</p>
-          <p className="text-sm text-muted-foreground mt-1">The text might be too short, or an error occurred.</p>
-        </div>
-      );
-    }
-    
-    if (stage === 'details') {
-        return renderDetailsView();
-    }
-
-    if (stage === 'confirm') {
-        return renderConfirmationView();
-    }
-    
-    if (isTriageFinished) {
-        // This case handles when triage finishes but there are no words to reconfirm.
-        return (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-                <Check className="h-16 w-16 text-green-500 mb-4" />
-                <h3 className="text-2xl font-bold font-headline">Triage Complete!</h3>
-                <p className="text-muted-foreground mt-2">Ready to create flashcards for the <span className="font-bold text-primary">{unknownWords.length}</span> words you need to study?</p>
-            </div>
-        );
-    }
-
-    return renderTriageView();
+  const revealMeaning = async () => {
+    setShowMeaning(true);
+    if (noteFor(word) || detailsFor(word)) return;
+    const result = await getLineWordDetails({ terms: [word], language, context: originalText });
+    setFetched(prev => ({ ...prev, [word]: 'error' in result ? null : result.details?.[0] ?? null }));
   };
 
-  const progressValue = () => {
-    if (!vocabulary || vocabulary.length === 0) {
-      return 0;
-    }
-    if (stage === 'confirm') {
-        return reconfirmWords.length > 0 ? (confirmIndex / reconfirmWords.length) * 100 : 100;
-    }
-    return (currentIndex / vocabulary.length) * 100;
-  }
+  const attemptClose = () => {
+    if (unknown.length > 0) setConfirmLeave(true);
+    else onClose();
+  };
 
-  const CancelDialog = (
-    <AlertDialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Your sorting progress will be lost. Any words you&apos;ve marked as &ldquo;Know&rdquo; or &ldquo;Don&apos;t Know&rdquo; will not be saved.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Continue Sorting</AlertDialogCancel>
-          <AlertDialogAction onClick={onClose}>Exit Anyway</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
+  const percent = done ? 100 : words.length ? Math.round((index / words.length) * 100) : 0;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleAttemptClose()}>
-      <DialogContent className="sm:max-w-lg h-[85vh] md:h-[75vh] flex flex-col" onInteractOutside={(e) => e.preventDefault()}>
-        {CancelDialog}
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-headline text-2xl">
-            <SearchCheck className="h-6 w-6 text-primary" />
-            Build my deck
-          </DialogTitle>
+    <Dialog open={isOpen} onOpenChange={open => !open && attemptClose()}>
+      <DialogContent
+        className="cita-theme flex h-[min(600px,92dvh)] w-[calc(100%-1.5rem)] flex-col gap-0 rounded-xl border-0 p-5 shadow-none sm:max-w-lg sm:rounded-xl sm:p-7 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center [&>button:last-child]:bg-transparent"
+        onInteractOutside={e => e.preventDefault()}
+      >
+        <DialogHeader className="space-y-1 pr-10 text-left">
+          <DialogTitle className="text-lg leading-snug">Build my deck</DialogTitle>
+          <DialogDescription>Words you don&apos;t know become flashcards.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex-grow py-4 overflow-y-auto">
-          {renderContent()}
-        </div>
-        
-        <div className='px-1 pt-4 border-t'>
-            {vocabulary && vocabulary.length > 0 && !isConfirmFinished && (
-                <div className="w-full mb-4">
-                    <Progress value={progressValue()} className="w-full h-2" />
-                </div>
-            )}
+        {isLoading ? (
+          <LoadingWords />
+        ) : words.length === 0 ? (
+          <>
+            <div className="flex flex-1 flex-col justify-center text-center">
+              <p className="text-lg">No new words to sort</p>
+              <p className="mt-1 text-base text-cita-ink-2">
+                This song&apos;s main words may already be in your flashcards, or the text is very short.
+              </p>
+            </div>
+            <div className="flex">
+              <button type="button" onClick={onClose} className={OUTLINE_BUTTON}>Close</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mt-4 flex items-center gap-3 text-sm text-cita-ink-2">
+              <div
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-cita-rule"
+                role="progressbar"
+                aria-label="Words sorted"
+                aria-valuenow={percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full rounded-full bg-cita-link transition-[width] duration-300" style={{ width: `${percent}%` }} />
+              </div>
+              {!done && <span className="min-w-12 text-right tabular-nums">{words.length - index} left</span>}
+            </div>
 
-            <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between sm:items-center">
-              <div className="flex items-center justify-start gap-2">
-                 <Button type="button" variant="outline" onClick={handleAttemptClose}>
-                    {isConfirmFinished ? "Close" : "Cancel"}
-                </Button>
-                <TriageHelpDialog />
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                {isConfirmFinished && unknownWords.length > 0 && (
-                    <Button 
-                        type="button" 
-                        onClick={handleCreateAndClose} 
-                        disabled={isLoadingVocabulary}
-                        className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                    >
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Create {unknownWords.length} Flashcards
-                    </Button>
-                )}
-                 {(stage === 'triage' || stage === 'details') && !isTriageFinished && (
-                    <Button 
-                        type="button" 
-                        onClick={handleFinishEarly} 
-                        disabled={isLoadingVocabulary}
-                        variant="link"
-                        className="text-muted-foreground"
-                    >
-                        Finish & Review Now <ChevronsRight className="ml-1 h-4 w-4" />
-                    </Button>
+            {done ? (
+              <>
+                <div className="min-h-0 flex-1 overflow-y-auto py-5">
+                  <p className="flex items-center gap-2 text-lg font-semibold" aria-live="polite">
+                    <Check className="h-5 w-5 shrink-0 text-cita-success" aria-hidden="true" />
+                    {unknown.length === 0
+                      ? 'Nothing to learn here'
+                      : unknown.length === 1
+                        ? '1 word to learn'
+                        : `${unknown.length} words to learn`}
+                  </p>
+                  {unknown.length === 0 ? (
+                    <p className="mt-1 text-base text-cita-ink-2">You knew every word you sorted.</p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-cita-rule">
+                      {unknown.map(w => {
+                        const meaning = noteFor(w) ? 'slang or idiom' : detailsFor(w)?.translation;
+                        return (
+                          <li key={w} className="py-2.5 text-base text-cita-ink-2">
+                            <span className="font-cita-serif text-xl leading-snug text-cita-ink">{w}</span>
+                            {meaning && <span> · {meaning}</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
-              </div>
-            </DialogFooter>
-        </div>
+                </div>
+                <div className="flex gap-2 pt-3">
+                  {unknown.length > 0 ? (
+                    <button
+                      ref={addRef}
+                      type="button"
+                      onClick={() => {
+                        onCreateFlashcards(unknown);
+                        onClose();
+                      }}
+                      className={MAIN_BUTTON}
+                    >
+                      {unknown.length === 1 ? 'Add 1 flashcard' : `Add ${unknown.length} flashcards`}
+                    </button>
+                  ) : (
+                    <button ref={addRef} type="button" onClick={onClose} className={MAIN_BUTTON}>Close</button>
+                  )}
+                </div>
+                <div className="mt-1 flex min-h-11 items-center justify-end">
+                  {index < words.length ? (
+                    <button type="button" onClick={() => setFinished(false)} className={TEXT_BUTTON}>Keep sorting</button>
+                  ) : (
+                    <button type="button" onClick={undo} className={TEXT_BUTTON}>Undo last</button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-5">
+                  <div className="my-auto" aria-live="polite">
+                    <WordCard
+                      word={word}
+                      context={contextFor(word)}
+                      note={noteFor(word)}
+                      details={detailsFor(word)}
+                      showMeaning={showMeaning}
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2 pt-3">
+                  <button type="button" onClick={() => answer(false)} className={OUTLINE_BUTTON}>I don&apos;t know</button>
+                  <button type="button" onClick={() => answer(true)} className={MAIN_BUTTON}>I know it</button>
+                </div>
+                <div className="mt-1 flex min-h-11 flex-wrap items-center gap-x-4 sm:gap-x-6">
+                  {!showMeaning && <button type="button" onClick={revealMeaning} className={TEXT_BUTTON}>Show the meaning</button>}
+                  {index > 0 && (
+                    <span className="ml-auto flex gap-x-4 sm:gap-x-6">
+                      <button type="button" onClick={undo} className={TEXT_BUTTON}>Undo last</button>
+                      <button type="button" onClick={() => setFinished(true)} className={TEXT_BUTTON}>Finish</button>
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
+          <AlertDialogContent className="cita-theme w-[calc(100%-1.5rem)] rounded-xl border-0 shadow-none">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Leave without adding {unknown.length === 1 ? 'your word' : `your ${unknown.length} words`}?</AlertDialogTitle>
+              <AlertDialogDescription>The words you&apos;ve sorted won&apos;t be saved.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="min-h-12 rounded-xl border-0 bg-cita-accent font-semibold text-cita-on-accent shadow-none hover:bg-cita-accent hover:text-cita-on-accent hover:opacity-90">Keep sorting</AlertDialogCancel>
+              <AlertDialogAction className="min-h-12 rounded-xl border border-cita-rule-2 bg-transparent font-normal text-cita-ink shadow-none hover:bg-cita-paper-2" onClick={onClose}>Leave</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The word, its lyric line with the word marked, and its meaning once asked for. */
+function WordCard({
+  word,
+  context,
+  note,
+  details,
+  showMeaning,
+}: {
+  word: string;
+  context: TriageContext | null;
+  note?: ExplanationItem;
+  /** Undefined while loading, null when the lookup failed. */
+  details?: WordDetails | null;
+  showMeaning: boolean;
+}) {
+  const chain = details ? getWordDetailChain(details, word) : null;
+  return (
+    <>
+      {note && <p className="mb-1 text-sm font-semibold text-cita-link">Slang or idiom from this song</p>}
+      <h3 className="break-words font-cita-serif text-[36px] leading-tight text-cita-ink">{word}</h3>
+      {context && (
+        <p className="mt-3 font-cita-serif text-[21px] leading-snug text-cita-ink">
+          {context.before}
+          <span className="border-b-2 border-cita-link">{context.match}</span>
+          {context.after}
+        </p>
+      )}
+      {showMeaning && (
+        <div className="mt-4">
+          {note ? (
+            <p className="text-base leading-relaxed text-cita-ink">{note.explanation}</p>
+          ) : details ? (
+            <p className="text-lg leading-snug text-cita-ink-2">
+              Means: <span className="text-cita-ink">{details.translation}</span>
+              {chain?.showStandard && <span className="block text-base">Standard spelling: {details.standardForm}</span>}
+              {chain?.showRoot && <span className="block text-base">From {details.rootWord}</span>}
+            </p>
+          ) : details === null ? (
+            <p className="text-base text-cita-ink-2">Couldn&apos;t load the meaning. You can still sort this word.</p>
+          ) : (
+            <p className="flex items-center gap-2 text-base text-cita-ink-2">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Looking it up
+            </p>
+          )}
+          {context?.translation && <p className="mt-2 text-base leading-relaxed text-cita-ink-2">{context.translation}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Shaped like the first word, so the sheet doesn't jump when it arrives. */
+function LoadingWords() {
+  return (
+    <div className="flex flex-1 flex-col" role="status">
+      <div className="my-auto">
+        <p className="text-base text-cita-ink-2">Finding the words worth learning in this song</p>
+        <Skeleton className="mt-4 h-10 w-40 bg-cita-paper-2" />
+        <Skeleton className="mt-4 h-6 w-64 max-w-full bg-cita-paper-2" />
+      </div>
+      <div className="flex gap-2 pb-12">
+        <Skeleton className="h-12 flex-1 rounded-xl bg-cita-paper-2" />
+        <Skeleton className="h-12 flex-1 rounded-xl bg-cita-paper-2" />
+      </div>
+    </div>
   );
 }

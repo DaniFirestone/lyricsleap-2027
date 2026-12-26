@@ -105,6 +105,14 @@ export function useFlashcardDeck({
         : null;
     return (selectedLineIndex !== null ? tryIndex(selectedLineIndex) : null) ?? tryIndex(findLineIndexForTerm(lines, term));
   };
+
+  /** A sorter word's lyric line, split around the word, as the flashcard will show it. */
+  const triageContextFor = (term: string) => {
+    const at = lineFor(term);
+    const parts = at && locateInLine(at.line, term);
+    return parts ? { ...parts, translation: at.lineTranslation } : null;
+  };
+
   const [showTriageModal, setShowTriageModal] = useState<boolean>(false);
   const [isLoadingTriage, setIsLoadingTriage] = useState<boolean>(false);
   const [triageVocabulary, setTriageVocabulary] = useState<string[] | null>(null);
@@ -356,6 +364,7 @@ export function useFlashcardDeck({
       vocabulary: triageVocabulary,
       vocabularyDetails: triageVocabularyDetails,
       notes: triageNotes,
+      contextFor: triageContextFor,
       reset: () => setTriageVocabulary(null),
     },
   };

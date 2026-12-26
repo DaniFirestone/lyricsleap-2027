@@ -1017,6 +1017,7 @@ export default function HomePageClient({ librarySongs, linkedSong }: HomePageCli
         originalText={originalText}
         vocabularyDetails={triage.vocabularyDetails}
         notes={triage.notes}
+        contextFor={triage.contextFor}
       />
       <EditDetailsModal
         isOpen={showEditDetailsModal}
