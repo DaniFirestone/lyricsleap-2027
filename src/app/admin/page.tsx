@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { MessageSquare, Music, ScrollText } from 'lucide-react';
+import { BarChart3, MessageSquare, Music, ScrollText } from 'lucide-react';
 import { adminFirestore, getAdmin } from '@/lib/admin-auth';
 import { countWaitingSongs } from '@/lib/library/library-store';
 import { AdminSignIn } from '@/components/admin/AdminSignIn';
@@ -47,6 +47,16 @@ export default async function AdminPage() {
                     ? `${newFeedback} new since you last looked.`
                     : 'Messages visitors send from the About page.'}
                 </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+          <Link href="/admin/usage">
+            <Card className="h-full transition-colors hover:border-primary/40">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <BarChart3 className="h-5 w-5 text-primary" /> Counts
+                </CardTitle>
+                <CardDescription>Songs opened and features used, per day, week and month.</CardDescription>
               </CardHeader>
             </Card>
           </Link>

@@ -37,6 +37,7 @@ export async function AdminShell({
             <Link href="/admin/feedback" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
               Feedback <FeedbackCountBadge count={count} />
             </Link>
+            <Link href="/admin/usage" className="text-muted-foreground hover:text-foreground">Counts</Link>
             <Link href="/admin/audit" className="text-muted-foreground hover:text-foreground">AI log</Link>
           </nav>
           <div className="flex items-center gap-2 text-muted-foreground">
