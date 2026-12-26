@@ -4,7 +4,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { PreferencesProvider } from '@/contexts/PreferencesContext';
-import Script from 'next/script';
+import { CloudflareAnalytics } from '@/components/CloudflareAnalytics';
 import { CitaSync } from '@/components/cita/CitaSync';
 
 export const metadata: Metadata = {
@@ -45,17 +45,6 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Google Tag Manager */}
-        <Script id="gtm-script">
-          {`
-            (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-            new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-            j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-            'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-            })(window,document,'script','dataLayer','GTM-5PQQ8X4R');
-          `}
-        </Script>
-        {/* End Google Tag Manager */}
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -63,10 +52,6 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased min-h-screen flex flex-col">
-        {/* Google Tag Manager (noscript) */}
-        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5PQQ8X4R"
-        height="0" width="0" style={{display:"none",visibility:"hidden"}}></iframe></noscript>
-        {/* End Google Tag Manager (noscript) */}
         <ThemeProvider>
           <PreferencesProvider>
             {children}
@@ -74,6 +59,7 @@ export default function RootLayout({
             <CitaSync />
           </PreferencesProvider>
         </ThemeProvider>
+        <CloudflareAnalytics />
       </body>
     </html>
   );

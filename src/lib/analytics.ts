@@ -1,92 +1,52 @@
-
 /**
- * Centralized analytics tracking for Google Tag Manager.
- * This library formats and pushes events to the dataLayer.
+ * Counts what gets used, for the admin's Counts page. No cookies, no visitor
+ * ids, nothing the visitor typed: see usage-counts.ts. Visits and pages are
+ * counted separately by Cloudflare (CloudflareAnalytics).
  */
+import { TEXT_LANGUAGES } from '@/lib/languages';
+import type { UsageEvent, UsageItem } from '@/lib/usage-counts';
 
-// Ensure the global dataLayer array exists.
-declare global {
-  interface Window {
-    dataLayer: any[];
+const SEND_AFTER_MS = 5000;
+
+const waiting = new Map<string, UsageItem>();
+let timer: ReturnType<typeof setTimeout> | null = null;
+let listening = false;
+
+function send() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (waiting.size === 0) return;
+  const body = JSON.stringify({ events: [...waiting.values()] });
+  waiting.clear();
+  // A beacon still arrives when the tab is closing. Counting must never disturb the app.
+  try {
+    navigator.sendBeacon('/api/count', new Blob([body], { type: 'application/json' }));
+  } catch {
+    // Not counted.
   }
 }
 
-/**
- * Pushes an event to the dataLayer.
- * GTM will be responsible for listening to these events and forwarding them.
- *
- * @param eventName - The name of the event (e.g., 'page_view', 'feature_used').
- * @param params - A flat object of key-value pairs with additional event data.
- */
-const trackEvent = (eventName: string, params: Record<string, unknown> = {}) => {
-  if (typeof window === 'undefined' || !Array.isArray(window.dataLayer)) {
-    return;
+function count(event: UsageEvent, details: Pick<UsageItem, 'song' | 'language'> = {}) {
+  if (typeof window === 'undefined') return;
+  if (!listening) {
+    listening = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') send();
+    });
   }
-  window.dataLayer.push({
-    event: eventName,
-    ...params,
-  });
-};
+  const key = JSON.stringify([event, details.song, details.language]);
+  const item = waiting.get(key);
+  if (item) item.count = Math.min(item.count + 1, 100);
+  else waiting.set(key, { event, count: 1, ...details });
+  if (waiting.size >= 30) send();
+  else timer ??= setTimeout(send, SEND_AFTER_MS);
+}
 
-
-/**
- * A collection of specific, strongly-typed tracking functions for the LyricsLeap app.
- * Using these helpers ensures consistency in event names and parameters.
- */
 export const analytics = {
-  /**
-   * Tracks when a song/text is loaded into the main view.
-   * @param title - The title of the content.
-   * @param artist - The artist of the content.
-   * @param language - The language of the content.
-   * @param contentType - How the content was loaded ('sample', 'paste', 'upload').
-   */
-  songLoaded: (title: string, artist: string, language: string, contentType: 'sample' | 'paste' | 'upload') => {
-    trackEvent('song_loaded', {
-      song_title: title || 'Unknown',
-      artist: artist || 'Unknown',
-      language: language,
-      content_type: contentType,
-    });
+  /** `slug` is set for songs from the site; the visitor's own text is counted without its title. */
+  songOpened: (slug: string | undefined, language: string) => {
+    const known = TEXT_LANGUAGES.find((l) => l === language);
+    count(slug ? 'song_opened' : 'own_text_opened', { song: slug, language: known });
   },
-
-  /**
-   * Tracks usage of a specific interactive feature.
-   * @param featureName - The name of the feature being used.
-   * @param details - Additional context about the feature usage.
-   */
-  featureUsed: (featureName: string, details: Record<string, unknown> = {}) => {
-    trackEvent('feature_used', {
-      feature_name: featureName,
-      ...details,
-    });
-  },
-
-  /**
-   * Tracks the estimated cost of an AI operation.
-   * @param operation - A unique name for the AI operation.
-   * @param estimatedCost - The estimated cost in USD.
-   * @param details - Context, like number of words, lines, etc.
-   */
-  aiCost: (operation: string, estimatedCost: number, details: Record<string, unknown> = {}) => {
-    trackEvent('ai_cost', {
-      operation,
-      estimated_cost_usd: estimatedCost,
-      ...details,
-    });
-  },
-
-  /**
-   * Tracks when a user initiates a print action.
-   * @param printType - What is being printed ('lyrics').
-   * @param songTitle - The title of the associated content.
-   * @param extraData - Any additional relevant data.
-   */
-  printAction: (printType: 'lyrics', songTitle: string, extraData: Record<string, unknown> = {}) => {
-    trackEvent('print_action', {
-      print_type: printType,
-      song_title: songTitle,
-      ...extraData,
-    });
-  },
+  featureUsed: (event: Exclude<UsageEvent, 'song_opened' | 'own_text_opened'>) => count(event),
 };

@@ -127,10 +127,7 @@ export function useFlashcardDeck({
       return;
     }
 
-    analytics.featureUsed('manual_flashcard_add', {
-      word: item.term,
-      song_title: contentTitle
-    });
+    analytics.featureUsed('manual_flashcard_add');
 
     const at = lineFor(item.term);
     if (at && saveCita({ term: item.term, explanation: item.explanation, ...at })) return;
@@ -223,7 +220,7 @@ export function useFlashcardDeck({
   const handleBuildDeck = async () => {
     if (!originalText.trim()) return;
 
-    analytics.featureUsed('build_deck', { song_title: contentTitle });
+    analytics.featureUsed('build_deck');
 
     const inDeckNow = new Set(deckCards.map(fc => fc.term.toLowerCase()));
     const notes = collectSongNotes().filter(n => !inDeckNow.has(n.term.toLowerCase()));
@@ -257,12 +254,6 @@ export function useFlashcardDeck({
       partOfSpeech: item.partOfSpeech,
       alternateMeanings: item.alternateMeanings,
     })));
-
-    analytics.aiCost('vocabulary_triage', 0.005, {
-        text_length: originalText.length,
-        vocab_count: uniqueWords.length,
-        note_count: notes.length,
-    });
 
     setIsLoadingTriage(false);
   };
