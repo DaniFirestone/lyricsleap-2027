@@ -220,9 +220,9 @@ function Turn({
   const playAudio = useCallback(() => speak(filledSentence(sentence), speechLangFor(sentence)), [sentence]);
 
   const check = useCallback(
-    (answer: string) => {
+    (answer: string, picked = false) => {
       setValue(answer);
-      setResult(evaluate(answer, sentence, { strictness: settings.inputStrictness }));
+      setResult(evaluate(answer, sentence, { strictness: settings.inputStrictness, picked }));
       setCheckedAt(new Date());
       setPhase('reveal');
       if (settings.audioMode === 'auto') speak(filledSentence(sentence), speechLangFor(sentence));
@@ -244,7 +244,7 @@ function Turn({
   // Picking a choice on a new word counts as recognizing it, like one hint.
   const pick = (answer: string) => {
     if (choicesFirst) setHintsUsed(n => Math.max(n, 1));
-    check(answer);
+    check(answer, true);
   };
   const options = useCallback(() => {
     setShowCue(true);
