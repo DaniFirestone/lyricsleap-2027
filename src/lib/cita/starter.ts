@@ -42,7 +42,8 @@ export function starterFromRow(row: StarterRow): Sentence {
 let cached: Promise<Sentence[]> | null = null;
 
 /**
- * The 900 starter sentences (300 most common words × 3), from palabra cita.
+ * The 1,800 starter sentences: 600 common words × 3, most common first. The
+ * first 300 words come from palabra cita, the next 300 were written for LyricsLeap.
  * Loaded on demand so LyricsLeap's reading view never pays for them up front.
  */
 export function loadStarterSentences(): Promise<Sentence[]> {
