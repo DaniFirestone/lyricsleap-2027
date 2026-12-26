@@ -12,6 +12,8 @@ export interface EvaluateResult {
 export interface EvaluateOptions {
   /** Strict counts missing accents and close typos as wrong. Default forgiving. */
   strictness?: InputStrictness;
+  /** The answer was tapped from the choices, so it can't be a typo: "todo" for "todos" is a wrong pick. */
+  picked?: boolean;
 }
 
 function strip(s: string): string {
@@ -65,6 +67,8 @@ export function evaluate(userAttempt: string, sentence: Sentence, opts: Evaluate
       };
     }
   }
+
+  if (opts.picked) return { isCorrect: false, category: 'wrong', shortNote: '' };
 
   for (const cand of candidates) {
     if (strip(u) === strip(cand)) {

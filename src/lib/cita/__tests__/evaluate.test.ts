@@ -31,6 +31,11 @@ describe('evaluate', () => {
     expect(evaluate('tenía', pasaba)).toMatchObject({ isCorrect: false, category: 'wrong' });
     expect(evaluate('   ', pasaba)).toMatchObject({ isCorrect: false, category: 'wrong' });
   });
+  it('forgives nothing in a tapped choice, which can be a letter or an accent away', () => {
+    expect(evaluate('pasaban', pasaba, { picked: true })).toMatchObject({ isCorrect: false, category: 'wrong', shortNote: '' });
+    expect(evaluate('manana', manana, { picked: true })).toMatchObject({ isCorrect: false, category: 'wrong' });
+    expect(evaluate('mañana', manana, { picked: true })).toMatchObject({ isCorrect: true, category: 'exact' });
+  });
   it('in strict mode, keeps the note but counts accents and typos wrong', () => {
     expect(evaluate('manana', manana, { strictness: 'strict' })).toMatchObject({ isCorrect: false, category: 'accent' });
     expect(evaluate('pasava', pasaba, { strictness: 'strict' })).toMatchObject({ isCorrect: false, category: 'typo' });
